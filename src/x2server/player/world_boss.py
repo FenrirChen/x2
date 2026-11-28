@@ -273,13 +273,15 @@ class WorldBossService:
     def search(self, player, state, key):
         if state['searches']>=self.activity['ExploreNumber']:
             raise ValueError('daily exploration exhausted')
-        if not any(s['event']==self.explore[0]['ID'] for s in state['slots']):
-            boss_id=self.ensure_boss_slot(player,state)
+        if not any(s.get('boss') for s in state['slots']):
+            boss_id=self.ensure_boss_slot(player,state,reveal=True)
             state['searches']+=1
             self._credit_adventure(player,key)
             boss=self.get_boss(boss_id)
+            index=next((i for i,s in enumerate(state['slots']) if s.get('boss')==boss_id),
+                len(state['slots'])-1)
             return {'code':10,'bossEvent':self.explore[0]['ID'],'eventVal':boss['type_id'],
-                'slotIdx':len(state['slots'])-1,'bossId':self.client_id(boss_id,player),'bossGroup':boss['group_id']}
+                'slotIdx':index,'bossId':self.client_id(boss_id,player),'bossGroup':boss['group_id']}
         candidates = []
         for kind, weight in enumerate(self.activity['EventProbability']):
             row = self.explore[kind]
@@ -384,8 +386,16 @@ class WorldBossService:
                     (level,hp,remaining,3 if remaining == 0 else boss['state'],boss_id))
         return boss_id
 
-    def ensure_boss_slot(self, player, state):
-        """The radar displays discovered slots, not just the 415 listing."""
+    def ensure_boss_slot(self, player, state, reveal=False):
+        """The radar displays discovered slots, not just the 415 listing.
+
+        Only the exploration that actually reveals today's Boss passes
+        ``reveal=True``. The 415 query keeps the default: it syncs a Boss the
+        player has already discovered, but never pre-creates the slot. The
+        client's CheckBossHasMassed reads this radar, so a slot created before
+        the first search makes the 时序之门 entrance jump straight into the Boss
+        instead of showing the exploration events (bug report: 不出事件，直接到Boss).
+        """
         boss_id=self.public_bosses(player)
         ticket=self.client_id(boss_id,player)
         row=self.get_boss(boss_id)
@@ -393,6 +403,8 @@ class WorldBossService:
         # Never renumber previously issued chest/question indices.
         slot=next((s for s in state['slots'] if s['event']==self.explore[0]['ID']),None)
         if slot is None:
+            if not reveal:
+                return boss_id
             slot={}
             state['slots'].append(slot)
         slot.update(event=self.explore[0]['ID'],value=row['type_id'],boss=boss_id,ticket=ticket)
