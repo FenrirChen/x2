@@ -1,5 +1,7 @@
 import copy
 
+import pytest
+
 from tests.unit.test_social import social, create, fund, act
 from tests.unit.test_economy import env, rewards
 from tests.unit.test_club_mirror_assists import setup_mirror
@@ -110,3 +112,25 @@ def test_legacy_claimed_boss_ids_are_normalized_to_stage_ids(social):
         s.save(1,state)
     assert act(s,ctx,'ClubActiMainData',{},30).values['receivedLayer']==[2170001]
     assert act(s,ctx,'ClubReceiveReward',{'opt':2,'param':2170001},31).values['code']==13
+
+
+@pytest.mark.parametrize('success',[False,True])
+def test_every_challenge_pays_the_challenge_reward_once(social,success):
+    """原生每次挑战都发 ChallengeReward (778201): 学级积分 120 / 金币 10000 / 勋章 20.
+
+    结算页「获得奖励」就是这一组, 与胜负无关; 层宝箱的 WinReward 另由
+    ClubReceiveReward 领取, 两边不能混。CHECKOUT 重放不能重复发。
+    """
+    s,ctx,_=social
+    setup_mirror(s,ctx)
+    gold=s.quantity(1,1237901)
+    with s.economy.transaction():
+        s.bind_run(1,2170001,'challenge')
+        result=s.completed(1,2170001,success,40,'challenge')
+    assert {int(k):v for k,v in result['challenge_rewards'].items()}==s.economy.gifts([778201])
+    assert s.quantity(1,1237901)==gold+10000
+    with s.economy.transaction():
+        replay=s.completed(1,2170001,success,40,'challenge')
+    assert replay['challenge_rewards']==result['challenge_rewards']
+    assert s.quantity(1,1237901)==gold+10000
+

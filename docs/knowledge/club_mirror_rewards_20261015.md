@@ -17,3 +17,11 @@
 
 ## 测试
 41项社团/镜域/日切测试通过。覆盖原生opt2/StageID、参与免费、未参与钥匙不足与精确扣除、正确WinReward、领奖防重、旧ID归一、每日进度及100000000上限、Gift778202、00:00重置、可信历史回补、90/45/22.5/11.25比例、剩余血量与此前日切通知修复。验收由用户完成，无APK修改。
+
+## 每次挑战奖励补发（2026-11-29）
+原版镜域 BOSS 每次挑战（无论胜负）在结算页都会发 `GuildChallengeInfo.ChallengeReward`：玩家实机截图「获得奖励」数量为 ×120 / ×10000 / ×20，与 Gift 778201（社团勋章 1237924×120、金币 1237901×10000、票据 1237918×20）逐项一致，而不是 WinReward 778101（×500 / ×50000 / ×100）——后者是通关后层宝箱（opt=2/StageID）的奖励。
+
+旧服务端只在 `ClubReceiveReward` 发 WinReward，结算阶段完全没发 ChallengeReward，于是镜域 BOSS 每打一次都没有奖励。现改为 `SocialService.completed` 在每次结算时按 `mirror_sections[section].challengeReward` 发一次，grant key 用本次 run uuid 防重复；奖励列表写入 run 标记的 `challenge_rewards`（字符串键，随存档 json 往返），由 `BattleService.checkout` 合并进 `L2C_CheckoutMainMission.rewardData`，与关卡自身 settle 出的奖励共存而不是相互覆盖。层宝箱逻辑保持原样（仍发 WinReward）。
+
+测试：`tests/unit/test_club_mirror_rewards.py::test_every_challenge_pays_the_challenge_reward_once` 覆盖胜/负都发、金币入账 +10000、同一 run 重放不重复发放；镜域/社团/战斗/经济相关 124 项用例通过。不改客户端。
+

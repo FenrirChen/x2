@@ -318,8 +318,19 @@ class BattleService:
                         [h.get('heroId', 0) for h in map(PROFILE_HERO.decode, request.get('heros', []))
                          if h.get('state', 0) == 0])
                     if section_type == 12 and getattr(self.economy, "social", None):
-                        self.economy.social.completed(player_id, section, request.get("success", False),
+                        mirror = self.economy.social.completed(player_id, section, request.get("success", False),
                             damage=request.get("hp"), run=row["uuid"])
+                        # 镜域每次挑战的 ChallengeReward 在这里并入结算页 rewardData;
+                        # 与关卡自己 settle 出来的奖励合并, 不互相覆盖。
+                        challenge = mirror.get("challenge_rewards") or {}
+                        if challenge:
+                            from x2server.messages.economy import REWARD
+                            current = REWARD.decode(values["rewardData"]) if values.get("rewardData") else {}
+                            merged = Counter({int(r["itemId"]): int(r["itemNum"])
+                                              for r in current.get("rewardItem", ())})
+                            merged.update({int(k): int(v) for k, v in challenge.items()})
+                            values["rewardData"] = self.economy.reward_bytes(
+                                merged, current.get("rewardEquip", ()))
                     if section_type == 20:
                         from x2server.messages.equipment import HERO_EQUIP
                         self.economy.season.completed(player_id, row['uuid'], request.get('success', False),
