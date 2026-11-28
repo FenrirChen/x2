@@ -147,6 +147,17 @@ class BattleService:
                     credited = self.economy.dp.report_task_events(
                         context.session.player_id, self.catalog.sections[section]['ChapterID'],
                         row['uuid'], request['chapterTaskEvent'])
+            elif not receipt:
+                # 客户端 GameSettlement 的顺序是「先发 264 结算请求, 再发 316」,
+                # SendStatsInfo 那一刻服务端还没有结算回执; 普通关靠之后
+                # OnEnterNextLater 的二次上报补齐, 探索关 (月之暗面 2111101) 不触发它,
+                # 于是 316 永远等不到回执, 净化控制水晶 651106 一直 0/50。
+                # NPC 交互 (27) 只推进章节 DP、不发任何奖励, 回执未到也先记;
+                # 依赖成功结算的 35/39/95 仍按原规则丢弃。
+                with self.economy.transaction():
+                    credited = self.economy.dp.report_task_events(
+                        context.session.player_id, self.catalog.sections[section]['ChapterID'],
+                        row['uuid'], request['chapterTaskEvent'], only_types=(27,))
         if (accepted and self.economy and request.get("datas")
                 and self.catalog.sections.get(section, {}).get('Type') != 5):
             receipt = self.store.db.execute("SELECT response FROM battle_receipts WHERE uuid=?", (row["uuid"],)).fetchone()

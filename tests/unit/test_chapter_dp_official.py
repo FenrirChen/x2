@@ -353,3 +353,37 @@ def test_npc_interaction_events_feed_crystal_task_without_double_count(env):
     economy.dp.report_task_events(1, chapter, 'crystal-b', [event(10, p1=0, p2=64475)])
     assert progress() == 45
     assert not economy.dp.report_task_events(1, 2010100, 'crystal-b', [event(99)])
+
+
+def test_crystal_npc_events_credit_before_settlement_receipt(env):
+    """月之暗面探索关的 316 在结算回执之前发出, 且没有 OnEnterNextLater 的二次上报。
+    净化控制水晶(27)只推进章节 DP、不发奖, 回执未到也要计入; 依赖成功结算的 35
+    仍必须等回执, 回执明确失败时 27 也不会被补记。"""
+    from x2server.messages.battle import CHAPTER_TASK_EVENT, FIGHT_DATA
+    from x2server.messages.economy import TASK
+    store, economy, context = env
+    battle = BattleService(store, economy)
+    assert battle.catalog.sections[2111101]['ChapterID'] == 2011100
+    values = BATTLE_SCHEMAS['L2C_FightData'].encode({'result': 10,
+        'data': FIGHT_DATA.encode({'missionId': 2111101})})
+    import time
+    with store.db:
+        store.db.execute('INSERT INTO battle_entries (player_id,request_key,uuid,created_at,response) '
+            'VALUES (1,?,?,?,?)', ('crystal-early','crystal-early',int(time.time()),values))
+    def report(kind, subject, num):
+        return packet({'sectionId': 2111101,'chapterTaskEvent':[CHAPTER_TASK_EVENT.encode(
+            {'completeType': kind,'param1': subject,'num': num})]}, 2, 'C2L_FightKillInfo')
+    def progress(task_id):
+        return next(t for t in map(TASK.decode, economy.dp.task_list(1, 2011100))
+                    if t['taskId'] == task_id)['taskProgress']
+    # 结算回执还没入库 (GameSettlement 先发 316): 净化次数照样计入。
+    assert asyncio.run(battle.kill_info(context, report(27, 64475, 12))).pushes
+    assert progress(651106) == 12
+    # 发奖类事件仍要求成功结算, 未结算的 35 不能计入。
+    assert not asyncio.run(battle.kill_info(context, report(35, 1107003, 20))).pushes
+    # 回执已存在但结算失败时, 27 也不能靠这一包补记。
+    with store.db:
+        store.db.execute('INSERT INTO battle_receipts VALUES (?,?,?,?)', ('crystal-early','test',0,
+            BATTLE_SCHEMAS['L2C_CheckoutMainMission'].encode({'result':10,'success':False})))
+    assert not asyncio.run(battle.kill_info(context, report(27, 64475, 40))).pushes
+    assert progress(651106) == 12

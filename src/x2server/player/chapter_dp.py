@@ -151,7 +151,7 @@ class ChapterDP:
             self.observe(player, chapter, run, "quality", quality, count, 4)
         self.refresh(player, chapter)
 
-    def report_task_events(self, player, chapter, run, events):
+    def report_task_events(self, player, chapter, run, events, only_types=None):
         """Final per-run counters from native ChapterAchievement.GetDPDatas (316).
 
         Item pickups such as arcade big coins are consumed in-stage and are not
@@ -169,6 +169,10 @@ class ChapterDP:
         651109 宝箱) is the fourth wire kind. 264 ``npcData`` also carries these
         events, but exploration runs report them again in 316. The two paths share
         the same run uuid, so ``observe``'s MAX keeps them from double counting.
+
+        ``only_types`` lets the caller process just the progress-only kinds when no
+        successful settlement receipt exists yet (the 316 at GameSettlement arrives
+        before checkout, and exploration stages have no later resend).
         """
         from x2server.messages.battle import CHAPTER_TASK_EVENT
         allowed, san_pairs, npc_ids = {}, set(), set()
@@ -188,6 +192,8 @@ class ChapterDP:
         changed = False
         for raw in events[:512]:
             event = CHAPTER_TASK_EVENT.decode(raw)
+            if only_types is not None and event.get('completeType') not in only_types:
+                continue
             num = event.get('num', 0)
             if not 0 < num <= 10**7:
                 continue
