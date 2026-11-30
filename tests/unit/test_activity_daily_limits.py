@@ -94,3 +94,31 @@ def test_master_battle_entry_settlement_and_transport_replay(runtime):
     assert asyncio.run(battle.enter(ctx,packet(entry,902))).values['result']==13
     now[0]+=86400
     assert asyncio.run(battle.enter(ctx,packet(entry,903))).values['result']==10
+
+
+@pytest.mark.parametrize('theme', range(8))
+def test_each_theme_final_node_is_limited_even_for_parallel_runs(runtime, theme):
+    store,e,_,rt,now=runtime
+    now[0]=activity_start(theme)+3600
+    period=rt.r.at()
+    main=next(a for a in period.theme['activities'] if a['ActivityType']['value'] in (2,13,25))
+    chapter=rt.a.chapters[main['ActivityParam1'][-1]]
+    final=set((chapter.get('ChallengeLevel') or chapter.get('SectionID') or [])[-1:])-{0}
+    sid = sorted(final)[0]
+    for candidate in final:
+        assert rt.a.daily_limits[candidate]==1
+    for sid in [sid]:
+        assert rt.a.daily_limits[sid]==1
+        for key in ('success','parallel'):
+            with e.transaction():rt.r.bind_run(1,sid,f'{sid}:{key}')
+        with e.transaction():rt.a.complete(1,f'{sid}:success',sid,True)
+        with pytest.raises(UnresolvedEconomy,match='daily challenge'):
+            rt.a.admission(1,sid)
+        with pytest.raises(UnresolvedEconomy,match='daily challenge'):
+            with e.transaction():rt.a.complete(1,f'{sid}:parallel',sid,True)
+        assert rt.a.daily_uses(1,period,sid)==1
+    for candidate in final:
+        with pytest.raises(UnresolvedEconomy,match='daily challenge'):
+            rt.a.admission(1,candidate)
+    now[0]+=86400
+    assert all(rt.a.daily_uses(1,period,sid)==0 for sid in final)

@@ -44,6 +44,23 @@ class ActivityService:
                              for sid in set(c.get('SectionID', []) + c.get('ChallengeLevel', [])) if sid}
         # USER_DECISION: YueXi's master tier (not story chapter ordinal 5).
         self.daily_limits[2160115] = 1
+        self.daily_limit_aliases = {}
+        # Limit each theme's final repeatable main battle node. Story clears
+        # must not consume the challenge quota before it is unlocked.
+        # Side modes (food, tower, defence) are not the main chapter frontier.
+        for theme in self.rotation.themes:
+            for activity in theme['activities']:
+                if enum(activity['ActivityType']) not in (2, 13, 25):
+                    continue
+                chapter = self.chapters[activity['ActivityParam1'][-1]]
+                story = chapter.get('SectionID') or []
+                challenge = chapter.get('ChallengeLevel') or []
+                aliases = set(challenge[-1:] or story[-1:]) - {0}
+                canonical = (challenge[-1] if challenge and challenge[-1] else story[-1])
+                for section in aliases:
+                    self.daily_limits[section] = 1
+                    self.daily_limit_aliases[section] = canonical
+
 
 
     def period(self, player):
@@ -369,6 +386,8 @@ class ActivityService:
             return rewards
 
     def daily_uses(self, player, period, section, *, exclude_uuid=""):
+        section = self.daily_limit_aliases.get(section, section)
+        aliases = [s for s,c in self.daily_limit_aliases.items() if c == section] or [section]
         day = (int(self.economy.clock()) + 28800) // 86400
         row = self.store.db.execute('SELECT used FROM server_activity_limits WHERE '
             'player_id=? AND period=? AND day=? AND section_id=?',
@@ -384,9 +403,9 @@ class ActivityService:
             rows = self.store.db.execute('''SELECT w.checkout FROM activity_runs r
                 JOIN battle_checkout_wire w ON w.uuid=r.uuid
                 JOIN reward_settlement_audit a ON a.run_id=r.uuid
-                WHERE r.player_id=? AND r.period=? AND r.section_id=? AND r.settled=1
+                WHERE r.player_id=? AND r.period=? AND r.section_id IN (''' + ','.join('?' for _ in aliases) + ''') AND r.settled=1
                   AND a.created_at>=? AND a.created_at<? AND r.uuid!=?''',
-                (player, period.index, section, day*86400-28800, (day+1)*86400-28800, exclude_uuid))
+                (player, period.index, *aliases, day*86400-28800, (day+1)*86400-28800, exclude_uuid))
             used = sum(bool(CHECKOUT.decode(r[0]).get('success')) for r in rows)
         return used
 
@@ -453,7 +472,7 @@ class ActivityService:
                 day = (int(self.economy.clock()) + 28800) // 86400
                 self.store.db.execute('INSERT INTO server_activity_limits VALUES (?,?,?,?,?) '
                     'ON CONFLICT(player_id,period,day,section_id) DO UPDATE SET used=excluded.used',
-                    (player, period.index, day, section, used + 1))
+                    (player, period.index, day, self.daily_limit_aliases.get(section,section), used + 1))
             count = self.rotation.get(player, period, 'clear', section, 0)
             self.rotation.put(player, period, 'clear', section, count + 1)
             self.event(player, f'clear:{uuid}', 3, section, 1, period=period)
