@@ -4,7 +4,7 @@ import copy
 import pytest
 
 from tests.unit.test_social import social, create
-from tests.unit.test_economy import env
+from tests.unit.test_economy import env, rewards
 from tests.unit.test_battle import packet, request
 from x2server.player.social import roster, SocialService
 from x2server.player.battle import BattleService
@@ -96,6 +96,8 @@ def test_native_hp_field_28_and_real_checkout_are_atomic_and_idempotent(social):
     checkout=packet({'checkout':raw},102,'C2L_CheckoutMainMissionSign')
     result=asyncio.run(battle.checkout(ctx,checkout))
     assert result.values['result']==10
+    # 每次挑战的 ChallengeReward 必须出现在结算页 rewardData 里 (Gift 778201).
+    assert rewards(result.values['rewardData'])=={1237924:120,1237901:10000,1237918:20}
     assert s.state(1)['mirror']['damage']=={'2070001':100,'2070002':18}
     assert any(p.message_name=='L2C_ClubActiMainData' for p in result.before_response)
     before=copy.deepcopy(s.state(1))

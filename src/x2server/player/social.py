@@ -1221,7 +1221,19 @@ class SocialService:
             mirror['sections'].append(section)
         # bind_run charged nothing on entry, so settling spends the attempt here.
         mirror['count']=max(0,mirror['count']-1)
-        attempt.update(done=True,player_damage=player_damage,npc_damage=npc_damage,turns=turns,score_day=state['day'])
+        # 挑战奖励 (GuildChallengeInfo.ChallengeReward): 原版每次挑战结算都会发这一组
+        # (778201 = 学级积分 120 / 金币 10000 / 勋章 20), 结算页「获得奖励」显示的就是它;
+        # 与胜负无关, 也与层宝箱 (WinReward, 由 ClubReceiveReward 领取) 分开记。
+        challenge={}
+        gift=int(self.mirror_sections[section].get('challengeReward') or 0)
+        if gift:
+            rewards=self.economy.gifts([gift])
+            self.economy._grant(pid,f'club:mirror:{pid}:{run}',rewards)
+            # 键统一存成字符串: 这份 dict 会随 attempt 一起 json 落库, 重放时从存档
+            # 读回来的键也是字符串, 用 int 键会让「同一次结算」前后对比不等。
+            challenge={str(item): int(num) for item, num in rewards.items()}
+        attempt.update(done=True,player_damage=player_damage,npc_damage=npc_damage,turns=turns,
+                       score_day=state['day'],challenge_rewards=challenge)
         state['today_score']=min(self.catalog['mirrorDaily']['target'],state['today_score']+sum(t['applied'] for t in turns))
         self.save(pid,state)
         LOG.info('mirror settlement player=%s run=%s section=%s damage=%s npc_damage=%s turns=%s current=%s',
