@@ -8,6 +8,11 @@
   `L2C_CheckoutMainMission.rewardData`, matching the native settlement screen.
   The cleared-layer chest still pays `WinReward`, so the two no longer overlap.
 
+- Fixed 时序之门 exploration never showing chest/question events: the personal
+  Boss radar slot is now created only by the search that reveals the Boss of the
+  day. 415 queries no longer pre-create it, so the client's CheckBossHasMassed
+  shortcut stops jumping straight into the Boss before the first exploration.
+
 - Restored every 宝石姬 in shop 806: the four unused single-stone rows
   (1911701/1911901/1912001/1912701) and the 8 absent families
   (莫格尔祖母绿/蓝色晨曦猎豹/德古拉的情人/荷鲁斯之眼/琅玕玉树/希望之光/贵霜的余晖/乘雷之玉)

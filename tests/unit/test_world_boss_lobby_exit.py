@@ -12,7 +12,9 @@ from x2server.network.session import SessionState
 
 def admit(e,ctx):
     w=e.world_boss
-    info=INFO.decode(call(w,ctx,'C2L_QueryWorldBossInfo').values['bossInfos'][0])
+    # 415 不再预建个人雷达槽位; 先探索出今天的蚀兽, 雷达才会有可集结的记录.
+    assert call(w,ctx,'C2L_WorldBossSearch',number=99).values['code']==10
+    info=INFO.decode(call(w,ctx,'C2L_QueryWorldBossInfo',number=100).values['bossInfos'][0])
     req={'bossid':info['bossId'],'bossGroup':info['group'],'act':1,'typeId':info['typeId']}
     assert call(w,ctx,'C2L_WorldBossAct',req,100).values['code']==10
     sock=DispatchContext('boss-lobby','local',SessionState('boss-lobby',''))

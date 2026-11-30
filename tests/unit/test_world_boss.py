@@ -413,13 +413,22 @@ def test_personal_radar_discovery_damage_death_and_ownership(env):
     a=INFO.decode(first.values['bossInfos'][0])
     b=INFO.decode(second.values['bossInfos'][0])
     assert a['typeId']==b['typeId'] and a['bossId']!=b['bossId']
-    search=SEARCH.decode(first.before_response[0].values['WorldBossSearch'])
+    # 未探索前个人雷达必须是空的: 客户端 CheckBossHasMassed 读的就是这条雷达,
+    # 提前建槽会让时序之门入口直接跳进 Boss, 看不到宝箱/问答事件.
+    empty=SEARCH.decode(first.before_response[0].values['WorldBossSearch'])
+    assert not empty.get('Slots') and not empty.get('WorldBoss')
+    assert account_state(store,1,w.now())['searches']==0
+    assert not call(w,ctx,'C2L_QueryWorldBossInfo',number=8).before_response
+    # 首次探索才把今天的蚀兽放上雷达.
+    found=call(w,ctx,'C2L_WorldBossSearch',number=9)
+    assert found.values['bossEvent']==260001 and found.values['slotIdx']==0
+    assert found.values['bossId']==a['bossId']
+    revealed=call(w,ctx,'C2L_QueryWorldBossInfo',number=10)
+    search=SEARCH.decode(revealed.before_response[0].values['WorldBossSearch'])
     slot=CONTAINER.decode(search['Slots'][0])
     assert SLOT.decode(slot['val'])['Event']==260001
     discovered=BOSS.decode(CONTAINER.decode(search['WorldBoss'][0])['val'])
     assert discovered['BossID']==a['bossId'] and discovered['ID']==a['typeId']
-    assert account_state(store,1,w.now())['searches']==0
-    assert not call(w,ctx,'C2L_QueryWorldBossInfo',number=8).before_response
     join={'bossid':a['bossId'],'bossGroup':a['group'],'act':1,'typeId':a['typeId']}
     assert call(w,other,'C2L_WorldBossAct',join,2).values['code']==13
     assert call(w,other,'C2L_QueryWorldBossInfo',{'bossId':a['bossId'],'bossGroup':a['group']},3).values['code']==13
