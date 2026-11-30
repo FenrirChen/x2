@@ -543,3 +543,19 @@ def test_daily_boss_rotation_all_week_and_beijing_midnight(env):
     midnight=MONDAY-12*3600+86400
     assert w.daily_world_boss_id(day(midnight-1))==2040101
     assert w.daily_world_boss_id(day(midnight))==2040102
+
+
+def test_query_then_search_still_generates_random_events(env,monkeypatch):
+    store,economy,ctx=env
+    w=economy.world_boss
+    assert call(w,ctx,'C2L_QueryWorldBossInfo',number=801).values['code']==10
+    assert account_state(store,1,w.now())['searches']==0
+    first=call(w,ctx,'C2L_WorldBossSearch',number=802)
+    assert first.values['bossEvent']==w.explore[0]['ID']
+    monkeypatch.setattr('x2server.player.world_boss.secrets.randbelow',lambda n:0)
+    second=call(w,ctx,'C2L_WorldBossSearch',number=803)
+    assert second.values['code']==10
+    assert second.values['bossEvent']!=w.explore[0]['ID']
+    assert account_state(store,1,w.now())['searches']==2
+    assert call(w,ctx,'C2L_WorldBossSearch',number=803).values==second.values
+    assert account_state(store,1,w.now())['searches']==2

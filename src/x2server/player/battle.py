@@ -335,13 +335,20 @@ class BattleService:
                         # 与关卡自己 settle 出来的奖励合并, 不互相覆盖。
                         challenge = mirror.get("challenge_rewards") or {}
                         if challenge:
-                            from x2server.messages.economy import REWARD
+                            from x2server.messages.economy import REWARD, REWARD_ITEM
                             current = REWARD.decode(values["rewardData"]) if values.get("rewardData") else {}
-                            merged = Counter({int(r["itemId"]): int(r["itemNum"])
-                                              for r in current.get("rewardItem", ())})
-                            merged.update({int(k): int(v) for k, v in challenge.items()})
-                            values["rewardData"] = self.economy.reward_bytes(
-                                merged, current.get("rewardEquip", ()))
+                            # Repeated MESSAGE fields decode as bytes. Preserve
+                            # transformation flags and all non-item reward fields.
+                            merged = Counter()
+                            for raw in current.get("rewardItem", ()):
+                                item = REWARD_ITEM.decode(raw)
+                                merged[item['itemId'], item.get('transform', False)] += item['itemNum']
+                            for item, count in challenge.items():
+                                merged[int(item), False] += int(count)
+                            current['rewardItem'] = [REWARD_ITEM.encode(dict(
+                                itemId=item, itemNum=count, transform=transformed))
+                                for (item, transformed), count in merged.items()]
+                            values["rewardData"] = REWARD.encode(current)
                     if section_type == 20:
                         from x2server.messages.equipment import HERO_EQUIP
                         self.economy.season.completed(player_id, row['uuid'], request.get('success', False),

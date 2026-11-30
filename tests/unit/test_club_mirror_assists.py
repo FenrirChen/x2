@@ -202,3 +202,35 @@ def test_normal_mirror_still_requires_current_boss(social):
     with pytest.raises(UnresolvedEconomy,match='current layer'):
         s.admission(1,2170002)
     assert s.state(1)['mirror']['count']==3
+
+
+def test_mirror_merge_preserves_existing_items_equipment_and_transformations(social, monkeypatch):
+    from x2server.messages.economy import REWARD, REWARD_ITEM
+    s,ctx,_=social
+    setup_mirror(s,ctx)
+    battle=BattleService(s.store,s.economy)
+    row=battle.catalog.sections[2170001]
+    values=request()
+    values.update(missionId=2170001,chapter=row['ChapterID'],sceneId=row['Maps'][0])
+    assert asyncio.run(battle.enter(ctx,packet(values,201))).values['result']==10
+    original=s.economy.settle
+    def settle(*args,**kwargs):
+        raw,equips=original(*args,**kwargs)
+        reward=REWARD.decode(raw)
+        reward['rewardItem']=[REWARD_ITEM.encode({'itemId':1237901,'itemNum':7,'transform':True}),
+                              REWARD_ITEM.encode({'itemId':1237901,'itemNum':3})]
+        reward['rewardEquip']=[b'']
+        reward['transformHero']=[b'']
+        return REWARD.encode(reward),equips
+    monkeypatch.setattr(s.economy,'settle',settle)
+    raw=CHECKOUT.encode(dict(chapterId=row['ChapterID'],sectionId=2170001,success=False,fightTime=90,hp=40))
+    pkt=packet({'checkout':raw},202,'C2L_CheckoutMainMissionSign')
+    result=asyncio.run(battle.checkout(ctx,pkt))
+    assert result.values['result']==10
+    reward=REWARD.decode(result.values['rewardData'])
+    items={(r['itemId'],r.get('transform',False)):r['itemNum'] for r in map(REWARD_ITEM.decode,reward['rewardItem'])}
+    assert items[(1237901,True)]==7 and items[(1237901,False)]==10003
+    assert reward['rewardEquip']==[b''] and reward['transformHero']==[b'']
+    gold=s.quantity(1,1237901)
+    assert asyncio.run(battle.checkout(ctx,pkt)).values==result.values
+    assert s.quantity(1,1237901)==gold
