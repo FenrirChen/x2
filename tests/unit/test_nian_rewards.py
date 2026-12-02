@@ -135,6 +135,37 @@ def test_red_packet_receipts_scale_and_manual_packets_stay_in_the_bag(env):
     assert economy.expand_auto_used({1203021: 1}) == {1203021: 1}
 
 
+def test_anniversary_letter_light_receipt_credits_1022_instead_of_a_dead_item(env):
+    """周年信笺 (Item 1203029 -> Gift 776500) 的 光能*1022 档也必须到账。
+
+    776500 的第 4 档是 1290194, 一个 FunctionEff == E_AutoUsed(7) 的凭据
+    (EffData 776501 -> 光能 1237913 x1022)。客户端 Item 行没有名字/Item.Used,
+    所以一旦被当成普通奖励入库, 它既渲染不出来也点不开 —— 玩家看到的就是
+    「开了一堆信笺, 但 1022 光能一次都没出现」。
+    """
+    store, economy, _ = env
+    with economy.transaction():
+        granted = economy._grant(1, 'anniversary-letter:1290194', {1290194: 1})
+    assert granted == {1237913: 1022}
+    assert store.db.execute('SELECT quantity FROM inventory WHERE player_id=1 AND item_id=1237913').fetchone()[0] == 1022
+    assert not store.db.execute('SELECT 1 FROM inventory WHERE player_id=1 AND item_id=1290194').fetchone()
+
+
+def test_parked_anniversary_letter_receipt_is_opened_once_at_login(env):
+    """补上映射之前开信笺抽到 1290194 的账号, 背包里躺着一张死凭据: 登录补开一次。"""
+    store, economy, _ = env
+    with store.db:
+        # 旧版本留下的状态: 凭据在背包, 没有对应 economy_grants 记录。
+        store.db.execute("INSERT INTO inventory VALUES (?,?,?)", (1, 1290194, 2))
+    economy.login_event(1)
+    assert not store.db.execute('SELECT 1 FROM inventory WHERE player_id=1 AND item_id=1290194 '
+                                'AND quantity>0').fetchone()
+    assert store.db.execute('SELECT quantity FROM inventory WHERE player_id=1 AND item_id=1237913').fetchone()[0] == 2044
+    # 第二次登录不再重复补发。
+    economy.login_event(1)
+    assert store.db.execute('SELECT quantity FROM inventory WHERE player_id=1 AND item_id=1237913').fetchone()[0] == 2044
+
+
 def test_client_outside_packet_cannot_duplicate_server_exchange(runtime):
     g = game(runtime)
     response, _, _ = finish(g, 840, 981, success=True,
