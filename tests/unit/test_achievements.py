@@ -364,3 +364,26 @@ def test_npc_friendship_compatibility_chain_requires_previous_claim_and_is_once(
         assert call(env,'C2L_AchvReward',request,3510+offset).values['code'] == 13
         assert store.db.execute('SELECT COUNT(*) FROM economy_grants').fetchone()[0] == grants
     assert all(service.value(aid, service.states(1)[aid])['status'] == 2 for aid in range(660030,660040))
+
+
+def test_update_push_omits_finished_rows_that_relight_cleared_tab_badges(env):
+    """L2C_AchvUpdate 不能重发已领完的成就。
+
+    客户端 CheckBadge 对多阶段成就用 stage 直接判断「还有可领取档位」，
+    而服务端按兼容口径把 stage 钳在 len-1。已领完的行若再次下发，会被当成
+    还有一档可领，导致玩家清掉页签红点后一离开界面又被推送点亮。
+    """
+    store, economy, _ = env
+    service = economy.achievements
+    player = store.get(1)
+    store.save_snapshot(1, dict(player['snapshot'], level=80), player['revision'])
+    target = 661000
+    for stage in range(len(service.rows[target]['targets'])):
+        assert call(env, 'C2L_AchvReward', {'achvId': target}, stage + 500).values['code'] == 10
+    states = service.states(1)
+    assert service.value(target, states[target])['status'] == 2
+    pushed = [ACHV.decode(x) for x in service.update(1).values['achvDataList']]
+    assert target not in {x['achvId'] for x in pushed}
+    assert all(x['status'] != 2 for x in pushed)
+    # 仍有可领取成就时必须继续推送，红点语义不变。
+    assert any(x['status'] == 1 for x in pushed)

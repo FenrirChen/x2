@@ -248,5 +248,11 @@ class AchievementService:
 
     def update(self, player_id):
         states = self.states(player_id)
-        return OutboundMessage('L2C_AchvUpdate', {'achvDataList': [_update_wire(**self._wire_fields(i, s)) for i, s in states.items()],
+        # Only announce stages that are still claimable somewhere. The client's
+        # update badge path indexes stage as a claimable tier, and stage is
+        # clamped to len-1, so re-sending finished rows lights tabs that the
+        # player just cleared (the red dot returns after leaving the page).
+        rows = [_update_wire(**self._wire_fields(i, s)) for i, s in states.items()
+                if s[1] < len(self.rows[i]['targets'])]
+        return OutboundMessage('L2C_AchvUpdate', {'achvDataList': rows,
                                                'achvPoint': self.points(states)})
