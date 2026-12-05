@@ -65,6 +65,22 @@ def test_ticket_shop_research_items_listed_and_delivered(env):
                                 (item_id,)).fetchone()[0] == 1
 
 
+def test_daily_tracks_roll_through_every_character(env):
+    # 轮换改顺序滚动后, 10 个本地日 (4 格/天) 必须把池里的神格全部上架一遍。
+    store, economy, ctx = env
+    now = [int(datetime(2026, 10, 1, 0, 1, tzinfo=TZ).timestamp())]
+    economy.clock = lambda: now[0]
+    service = ShopService(store, economy)
+    track_slots = {1918101, 1918301, 1918401, 1918501}
+    seen = set()
+    for _ in range(10):
+        tracks = [g['itemId'] for g in listing(service, ctx, 810) if g['goodsId'] in track_slots]
+        assert len(tracks) == 4 and len(set(tracks)) == 4
+        seen.update(tracks)
+        now[0] += 86400
+    assert set(service.divine_track_pool) <= seen
+
+
 def test_ticket_rounds_reset_monday(env):
     store, economy, ctx = env
     now = [int(datetime(2026, 10, 18, 23, 59, tzinfo=TZ).timestamp())]

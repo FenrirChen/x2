@@ -234,10 +234,17 @@ class ShopService:
         # Slot identity and daily purchase count stay fixed; the full content,
         # quantity and pricing tuple rotates together, excluding exchange slots.
         if shop == 810 and 'dailyTrackSlot' in row:
-            date=datetime.fromtimestamp(int(self.economy.clock()),timezone(timedelta(hours=8))).date().isoformat()
-            seed=hashlib.sha256(f'x2:divine-letter:{date}'.encode()).digest()
-            chosen=random.Random(int.from_bytes(seed,'big')).sample(self.divine_track_pool,4)
-            return {**row,'itemId':chosen[row['dailyTrackSlot']]}
+            # 日月之轨轮换格: 按本地日在池内顺序滚动 (步长=轮换格数), 保证每天上架
+            # 互不相同的 4 个神格、且全部 39 个神格在约 10 天内必然轮到一次。旧实现
+            # 每天随机抽 4 个, 个别神格可能连续几周都抽不到 (用户反馈精卫长期看不到)。
+            slots = [r for (sid, _), r in self.compat_offers.items()
+                     if sid == shop and 'dailyTrackSlot' in r]
+            count = max(1, len(slots))
+            day = datetime.fromtimestamp(int(self.economy.clock()),
+                                        timezone(timedelta(hours=8))).date().toordinal()
+            pool = self.divine_track_pool
+            start = (day * count) % len(pool)
+            return {**row, 'itemId': pool[(start + row['dailyTrackSlot']) % len(pool)]}
         if shop == 805 and row.get("heroPool"):
             day = datetime.fromtimestamp(int(self.economy.clock()), timezone(timedelta(hours=8))).date().toordinal()
             pool = row["heroPool"]
