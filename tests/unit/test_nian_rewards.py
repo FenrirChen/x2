@@ -6,7 +6,7 @@ import pytest
 from tests.unit.test_activity_runtime import runtime
 from tests.unit.test_economy import env, rewards
 from tests.unit.test_battle import packet, request
-from x2server.player.activity_rotation import ActivityRotation
+from tests.activity_calendar_helpers import activity_start, next_activity_cycle
 from x2server.player.battle import BattleService
 from x2server.messages.battle import CHECKOUT, BATTLE_SCHEMAS, OUTSIDE_ITEM
 from x2server.messages.lobby import MISSION_PAIR
@@ -15,7 +15,7 @@ from x2server.messages.economy import ITEM
 
 def game(runtime, theme=0):
     store, economy, context, rt, now = runtime
-    now[0] = ActivityRotation.ANCHOR + theme * ActivityRotation.SECONDS + 3600
+    now[0] = activity_start(theme) + 3600
     economy.activity = rt.a
     return store, economy, context, rt, now, BattleService(store, economy), 2161190 if theme == 0 else 2160400
 
@@ -72,7 +72,7 @@ def test_nian_threshold_daily_cap_consumed_gift_and_next_cycle(runtime):
     now[0] += 86400
     result, _, _ = finish(g, 520, 709)
     assert rewards(result.values['rewardData'])[1203021] == 1
-    now[0] += 35 * 86400
+    now[0] = next_activity_cycle(now[0])
     result, _, _ = finish(g, 1560, 711)
     assert rewards(result.values['rewardData'])[1203021] == 3
 

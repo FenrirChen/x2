@@ -96,7 +96,7 @@ def test_master_battle_entry_settlement_and_transport_replay(runtime):
     assert asyncio.run(battle.enter(ctx,packet(entry,903))).values['result']==10
 
 
-@pytest.mark.parametrize('theme', range(8))
+@pytest.mark.parametrize('theme', range(1, 8))
 def test_each_theme_final_node_is_limited_even_for_parallel_runs(runtime, theme):
     store,e,_,rt,now=runtime
     now[0]=activity_start(theme)+3600
@@ -122,3 +122,40 @@ def test_each_theme_final_node_is_limited_even_for_parallel_runs(runtime, theme)
             rt.a.admission(1,candidate)
     now[0]+=86400
     assert all(rt.a.daily_uses(1,period,sid)==0 for sid in final)
+
+
+def test_e_feng_final_challenge_allows_two_same_day_battles(runtime):
+    import asyncio
+    from tests.unit.test_battle import packet
+    from x2server.messages.battle import CHECKOUT, PROFILE_HERO
+    from x2server.player.battle import BattleService
+
+    store, economy, ctx, rt, now = runtime
+    now[0] = activity_start(8) + 3600
+    economy.activity = rt.a
+    battle = BattleService(store, economy)
+    period = rt.r.at()
+    assert period.theme['group'] == 37
+    section = 2161125
+    row = battle.catalog.sections[section]
+    player = store.get(1)
+    store.save_snapshot(1, {**player['snapshot'], 'mobility': {'power': 10000}}, player['revision'])
+    with economy.transaction():
+        for prior in period.theme['section_ids']:
+            if prior != section:
+                rt.r.put(1, period, 'clear', prior, 1)
+        # An account already used its old quota before the fix.
+        day = (now[0] + 28800) // 86400
+        store.db.execute('INSERT INTO server_activity_limits VALUES (?,?,?,?,1)',
+                         (1, period.index, day, section))
+    entry = {'missionId': section, 'chapter': row['ChapterID'], 'sceneId': row['Maps'][0],
+             'heros': [PROFILE_HERO.encode({'heroId': 1003, 'leader': 1})]}
+    for seq in (920, 922):
+        assert asyncio.run(battle.enter(ctx, packet(entry, seq))).values['result'] == 10
+        checkout = packet({'checkout': CHECKOUT.encode({
+            'chapterId': row['ChapterID'], 'sectionId': section, 'success': True,
+            'fightTime': 200 + seq})}, seq + 1, name='C2L_CheckoutMainMissionSign')
+        result = asyncio.run(battle.checkout(ctx, checkout))
+        assert result.values['result'] == 10
+        assert asyncio.run(battle.checkout(ctx, checkout)).values == result.values
+    assert rt.r.get(1, period, 'clear', section) == 2

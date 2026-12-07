@@ -60,6 +60,9 @@ class ActivityService:
                 for section in aliases:
                     self.daily_limits[section] = 1
                     self.daily_limit_aliases[section] = canonical
+        # E Feng's final challenge is repeatable within the same day.
+        self.daily_limits.pop(2161125, None)
+        self.daily_limit_aliases.pop(2161125, None)
 
 
 

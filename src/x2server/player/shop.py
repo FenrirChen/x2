@@ -105,6 +105,8 @@ class ShopService:
             if economy.items.get(1205000+r['hero_id'],{}).get('ItemType',{}).get('value')==13})
         if len(self.divine_track_pool)<4:
             raise ValueError('divine-letter shop requires four distinct character tracks')
+        # Keep the order shuffled and consistent across restarts and instances.
+        random.Random('x2:divine-letter:rotation-v1').shuffle(self.divine_track_pool)
 
         with store.db:
             store.db.execute("""CREATE TABLE IF NOT EXISTS shop_purchase_counts (
@@ -234,12 +236,8 @@ class ShopService:
         # Slot identity and daily purchase count stay fixed; the full content,
         # quantity and pricing tuple rotates together, excluding exchange slots.
         if shop == 810 and 'dailyTrackSlot' in row:
-            # 日月之轨轮换格: 按本地日在池内顺序滚动 (步长=轮换格数), 保证每天上架
-            # 互不相同的 4 个神格、且全部 39 个神格在约 10 天内必然轮到一次。旧实现
-            # 每天随机抽 4 个, 个别神格可能连续几周都抽不到 (用户反馈精卫长期看不到)。
-            slots = [r for (sid, _), r in self.compat_offers.items()
-                     if sid == shop and 'dailyTrackSlot' in r]
-            count = max(1, len(slots))
+            # Advance four positions each day so every character is offered.
+            count = 4
             day = datetime.fromtimestamp(int(self.economy.clock()),
                                         timezone(timedelta(hours=8))).date().toordinal()
             pool = self.divine_track_pool
