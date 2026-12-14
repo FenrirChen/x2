@@ -113,8 +113,12 @@ class ActivityService:
                    + len(row['ActivityParam1'])) * 86400 - 8 * 3600) if row else period.end
 
     def shop_unlock_override(self, period):
-        # Only the first weekly Sakura period; later reruns retain their gates.
-        return bool(period and period.index == 1_000_001 and period.theme['group'] == 33)
+        # 樱之岛的三个开店线索 (1104011/1104021/1104031) 只在岛内探索关 2161022-2161024
+        # 里靠 887.outsideItems 上报, 而复刻期没有那段探索节奏 (也没有可靠的客户端上报),
+        # 玩家会一直卡在「商店全是锁」, 商店 872/873/874 一件都买不了。原实现只给第一期
+        # (index 1_000_001) 补线索, 之后每一轮复刻又锁回去; 这里改成只要当期是 G33 就补,
+        # 每期各补一次 (ensure_shop_unlocks 按 period 记账, 换期后重补一份)。
+        return bool(period and period.theme['group'] == 33)
 
     def ensure_shop_unlocks(self, player, period):
         if not self.shop_unlock_override(period):

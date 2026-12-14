@@ -186,12 +186,12 @@ def test_insufficient_currency_and_failure_leave_no_purchase(activity, monkeypat
     assert not store.db.execute("SELECT 1 FROM activity_receipts WHERE request_key='fail'").fetchone()
 
 
-def test_locked_wrong_theme_and_mismatched_goods_rejected(activity):
+def test_wrong_theme_and_mismatched_goods_rejected(activity):
     _, economy, service, now = activity
     exchange = ActivityExchange(service)
     now[0] = next_activity_cycle(activity_start(1))
-    with pytest.raises(UnresolvedEconomy, match='locked'):
-        exchange.listing(1, 872)
+    # 樱之岛复刻期同样会补齐开店线索 (见 shop_unlock_override), 872 不应再锁死。
+    assert exchange.listing(1, 872)['code'] == 10
     with pytest.raises(UnresolvedEconomy, match='closed'):
         exchange.listing(1, 860)
     offer = exchange.shops[871]['goods'][0]
@@ -271,7 +271,12 @@ def test_winter_fallback_cost_and_moon_typo_use_unit_price(activity):
     assert refresh['price'] == 25
 
 
-def test_current_sakura_shops_unlock_once_and_later_periods_stay_gated(activity):
+def test_sakura_clue_shops_unlock_in_every_sakura_period(activity):
+    """樱之岛每一轮复刻都要补齐三个开店线索。
+
+    复刻期没有岛内探索节奏, 线索 1104011/1104021/1104031 拿不到, 872-874 会一直锁着。
+    线索每期各补一次 (换期重补), 同一期重复查询不会重复发放。
+    """
     store,e,a,now=activity
     now[0]=a.rotation.FIRST_END
     period=a.period(1)
@@ -288,8 +293,12 @@ def test_current_sakura_shops_unlock_once_and_later_periods_stay_gated(activity)
     now[0]=next_activity_cycle(now[0])
     later=a.period(1)
     assert later.theme['group']==33
-    assert not a.shop_unlock_override(later)
-    assert not x.unlocked(1,later,x.shops[872])
+    assert a.shop_unlock_override(later)
+    a.query_activity(1)
+    assert all(x.unlocked(1,later,s) for s in x.shops.values() if s['group']==33)
+    assert held()==[1,1,1]
+    a.query_activity(1)
+    assert held()==[1,1,1]
 
 
 def test_all_activity_prices_halved_once_with_floor(activity):
