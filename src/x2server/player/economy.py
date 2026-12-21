@@ -2008,8 +2008,14 @@ class EconomyService:
             # Only the separately verified activity task types are routed here;
             # ordinary daily, weekly, challenge and chapter tasks stay below.
             if kind in (9, 20) and getattr(self, 'activity', None):
-                return OutboundMessage('L2C_GameTask', self.activity.task_values(
-                    player_id, kind, request.get('extraType', 0)))
+                new_clues = set()
+                values = self.activity.task_values(
+                    player_id, kind, request.get('extraType', 0), new_clues=new_clues)
+                before = ()
+                if new_clues:
+                    before = (OutboundMessage('L2C_ItemUpdate', {
+                        'code': 10, **self.inventory_values(player_id)}),)
+                return OutboundMessage('L2C_GameTask', values, before_response=before)
             if kind == 12:
                 return OutboundMessage("L2C_GameTask", self.endless.task_values(player_id, request.get("chapterId", 2060101)))
             if kind == 7:  # GameTaskType.CHAPTER: the DP the client's chapter gate reads

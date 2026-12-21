@@ -394,8 +394,7 @@ class ActivityRuntime:
                     response_schema.encode(live)
                     return OutboundMessage(response, live,
                         before_response=(self.e.pushes(player) if name == 'C2L_QueryActivity'
-                            and (self.a.shop_unlock_override(self.r.at())
-                                 or self.a.branch_unlock_override(self.r.at())) else ()),
+                            and self.a.shop_unlock_override(self.r.at()) else ()),
                         pushes=self.catalog_messages(player) if name == 'C2L_QueryActivity' else (),
                         dispatch_gap=0.05 if name == 'C2L_QueryActivity' else 0.0)
                 cached = self.a.store.db.execute('SELECT period,message,response FROM activity_receipts WHERE player_id=? AND request_key=?', (player, token)).fetchone()
@@ -564,7 +563,7 @@ class ActivityRuntime:
                 sync_key = (current, keys)
                 if synchronized.get(player) != sync_key:
                     activity_values = self.a.query_activity(player)
-                    if self.a.shop_unlock_override(period) or self.a.branch_unlock_override(period):
+                    if self.a.shop_unlock_override(period):
                         for message in self.e.pushes(player):
                             await server.push_to_player(player, message)
                     await server.push_to_player(player, OutboundMessage('L2C_QueryActivity', activity_values, dispatch_gap=0.05))

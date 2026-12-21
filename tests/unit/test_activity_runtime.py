@@ -751,3 +751,26 @@ def test_nian_feast_trial_entry_checkout_and_replay(runtime, theme_index, sectio
     assert store.get(1)['snapshot']['heroes'] == []
     now[0] = rt.r.at().end
     assert asyncio.run(battle.enter(context, packet(values, 503))).values['result'] == 13
+
+
+def test_sakura_task_first_syncs_missing_clues_once(runtime):
+    from x2server.player.economy import ITEM
+    store, e, ctx, rt, now = runtime
+    e.activity = rt.a
+    now[0] = next_activity_cycle(activity_start(1))
+    with e.transaction():
+        e._grant(1, 'held-clues', {1104006: 2, 1104011: 1})
+
+    def query(seq):
+        return asyncio.run(e.handle(ctx, packet(
+            {'type': 9, 'extraType': 72035}, seq, 'C2L_GameTask')))
+
+    result = query(41)
+    assert [msg.message_name for msg in result.before_response] == ['L2C_ItemUpdate']
+    items = [ITEM.decode(raw) for raw in result.before_response[0].values['items']]
+    held = {row['id']: row['num'] for row in items}
+    assert held[1104006] == 2
+    assert all(held[i] == 1 for i in (1104017, 1104011, 1104021, 1104031))
+    assert not query(42).before_response
+    rt.a.query_activity(1)
+    assert store.db.execute('SELECT quantity FROM inventory WHERE player_id=1 AND item_id=1104006').fetchone()[0] == 2

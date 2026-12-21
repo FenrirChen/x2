@@ -113,54 +113,38 @@ class ActivityService:
                    + len(row['ActivityParam1'])) * 86400 - 8 * 3600) if row else period.end
 
     def shop_unlock_override(self, period):
-        # 樱之岛的三个开店线索 (1104011/1104021/1104031) 只在岛内探索关 2161022-2161024
-        # 里靠 887.outsideItems 上报, 而复刻期没有那段探索节奏 (也没有可靠的客户端上报),
-        # 玩家会一直卡在「商店全是锁」, 商店 872/873/874 一件都买不了。原实现只给第一期
-        # (index 1_000_001) 补线索, 之后每一轮复刻又锁回去; 这里改成只要当期是 G33 就补,
-        # 每期各补一次 (ensure_shop_unlocks 按 period 记账, 换期后重补一份)。
         return bool(period and period.theme['group'] == 33)
 
-    def ensure_shop_unlocks(self, player, period):
+    def ensure_sakura_clues(self, player, period):
         if not self.shop_unlock_override(period):
-            return
-        source = self.source(period, 'shop-unlock', 'all')
+            return set()
+        # Keep independent receipts for accounts that got only the shop clues.
+        groups = {
+            'shop-unlock': (1104011, 1104021, 1104031),
+            'branch-unlock': (1104006, 1104017),  # 食粮补充、钥匙
+        }
+        added = set()
         with self.economy.transaction():
-            if self.rotation.get(player, period, 'shop-unlock', 'all', False):
-                return
-            clues = {1104011: 1, 1104021: 1, 1104031: 1}
-            held = dict(self.store.db.execute(
-                'SELECT item_id,quantity FROM inventory WHERE player_id=?', (player,)))
-            missing = {item: 1 for item in clues if held.get(item, 0) < 1}
-            self.economy._grant(player, source, missing)
-            self.obtained(player, period, clues, source)
-            self.rotation.put(player, period, 'shop-unlock', 'all', True)
-
-    def branch_unlock_override(self, period):
-        # 隐藏支线 (食粮补充/钥匙) 的章节 2060721/2060724 是 E_ItemUnlock,
-        # 分别需要岛内探索线索 1104006 (石灯·六) / 1104017 (神龛·七)。
-        # 复刻期没有岛内探索节奏, 线索拿不到, 章节锁死会让任务 5000278/5000281
-        # 永远停在 0/1; 当期是 G33 时每期各补一次线索。
-        return bool(period and period.theme['group'] == 33)
-
-    def ensure_branch_unlocks(self, player, period):
-        if not self.branch_unlock_override(period):
-            return
-        source = self.source(period, 'branch-unlock', 'all')
-        with self.economy.transaction():
-            if self.rotation.get(player, period, 'branch-unlock', 'all', False):
-                return
-            clues = {1104006: 1, 1104017: 1}
-            held = dict(self.store.db.execute(
-                'SELECT item_id,quantity FROM inventory WHERE player_id=?', (player,)))
-            missing = {item: 1 for item in clues if held.get(item, 0) < 1}
-            self.economy._grant(player, source, missing)
-            self.obtained(player, period, clues, source)
-            self.rotation.put(player, period, 'branch-unlock', 'all', True)
+            for category, items in groups.items():
+                if self.rotation.get(player, period, category, 'all', False):
+                    continue
+                source = self.source(period, category, 'all')
+                marks = ','.join('?' for _ in items)
+                held = {row[0] for row in self.store.db.execute(
+                    f'SELECT item_id FROM inventory WHERE player_id=? AND quantity>0 AND item_id IN ({marks})',
+                    (player, *items))}
+                missing = set(items) - held
+                if missing:
+                    self.economy._grant(player, source, dict.fromkeys(missing, 1))
+                    added.update(missing)
+                # Carried clues count this period without adding a second copy.
+                self.obtained(player, period, dict.fromkeys(items, 1), source)
+                self.rotation.put(player, period, category, 'all', True)
+        return added
 
     def query_activity(self, player):
         period = self.rotation.at()
-        self.ensure_shop_unlocks(player, period)
-        self.ensure_branch_unlocks(player, period)
+        self.ensure_sakura_clues(player, period)
         # 扫荡入口是活动中心自己的目录行, 必须排在最前; 因为本查询由 ActivityRuntime
         # 应答, 这里显式补回, 不能再依赖 LobbyService 中被覆盖的 C2L_QueryActivity 分支。
         sweep_row = self.lobby.sweep_activity_row(player) if self.lobby else None
@@ -246,9 +230,11 @@ class ActivityService:
                 self.event(player, f'{key}:{count}', 1, unit, count - old, period=period)
                 self.rotation.put(player, period, 'event-progress', key, count)
 
-    def task_values(self, player, kind, activity=0):
+    def task_values(self, player, kind, activity=0, *, new_clues=None):
         period = self.period(player)
-        self.ensure_branch_unlocks(player, period)
+        added = self.ensure_sakura_clues(player, period)
+        if new_clues is not None:
+            new_clues.update(added)
         self.repair_tasks(player, period)
         tasks = []
         for tid, task in self.task_catalog(period, kind, activity).items():
