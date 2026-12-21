@@ -135,9 +135,32 @@ class ActivityService:
             self.obtained(player, period, clues, source)
             self.rotation.put(player, period, 'shop-unlock', 'all', True)
 
+    def branch_unlock_override(self, period):
+        # 隐藏支线 (食粮补充/钥匙) 的章节 2060721/2060724 是 E_ItemUnlock,
+        # 分别需要岛内探索线索 1104006 (石灯·六) / 1104017 (神龛·七)。
+        # 复刻期没有岛内探索节奏, 线索拿不到, 章节锁死会让任务 5000278/5000281
+        # 永远停在 0/1; 当期是 G33 时每期各补一次线索。
+        return bool(period and period.theme['group'] == 33)
+
+    def ensure_branch_unlocks(self, player, period):
+        if not self.branch_unlock_override(period):
+            return
+        source = self.source(period, 'branch-unlock', 'all')
+        with self.economy.transaction():
+            if self.rotation.get(player, period, 'branch-unlock', 'all', False):
+                return
+            clues = {1104006: 1, 1104017: 1}
+            held = dict(self.store.db.execute(
+                'SELECT item_id,quantity FROM inventory WHERE player_id=?', (player,)))
+            missing = {item: 1 for item in clues if held.get(item, 0) < 1}
+            self.economy._grant(player, source, missing)
+            self.obtained(player, period, clues, source)
+            self.rotation.put(player, period, 'branch-unlock', 'all', True)
+
     def query_activity(self, player):
         period = self.rotation.at()
         self.ensure_shop_unlocks(player, period)
+        self.ensure_branch_unlocks(player, period)
         # 扫荡入口是活动中心自己的目录行, 必须排在最前; 因为本查询由 ActivityRuntime
         # 应答, 这里显式补回, 不能再依赖 LobbyService 中被覆盖的 C2L_QueryActivity 分支。
         sweep_row = self.lobby.sweep_activity_row(player) if self.lobby else None
@@ -225,6 +248,7 @@ class ActivityService:
 
     def task_values(self, player, kind, activity=0):
         period = self.period(player)
+        self.ensure_branch_unlocks(player, period)
         self.repair_tasks(player, period)
         tasks = []
         for tid, task in self.task_catalog(period, kind, activity).items():

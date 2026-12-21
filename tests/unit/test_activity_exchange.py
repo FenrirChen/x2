@@ -14,7 +14,7 @@ from x2server.player.economy import UnresolvedEconomy
 from x2server.network.dispatcher import DispatchContext
 from x2server.network.session import SessionState
 from x2server.messages.activity import ACTIVITY_SCHEMAS
-from x2server.messages.economy import ECONOMY_SCHEMAS
+from x2server.messages.economy import ECONOMY_SCHEMAS, TASK
 from tests.unit.test_battle import packet
 
 
@@ -479,3 +479,57 @@ def test_buy_does_not_push_whole_activity_shop(activity):
     assert exchange.count(1, period, offer['goodsId']) == 1
     pushed = [p.message_name for p in response.pushes]
     assert 'L2C_ActivityShop' not in pushed, pushed
+
+
+def test_sakura_hidden_branch_clues_unlock_and_complete_tasks_in_every_sakura_period(activity):
+    """樱之岛两个隐藏支线 (食粮补充/钥匙) 的解锁线索要由服务端补发。
+
+    章节 2060721/2060724 是 E_ItemUnlock, 分别需要 1104006 (石灯·六) /
+    1104017 (神龛·七); 复刻期没有岛内探索节奏, 拿不到线索就进不了支线,
+    任务 5000278/5000281 永远停在 0/1。补发后章节可进、通关能推进并领取任务。
+    """
+    store, economy, service, now = activity
+    chapters = {r['ID']: r for r in service.tables['ActivityDungeon']}
+    assert chapters[2060721]['SectionID'] == [2161012]
+    assert chapters[2060721]['GameplayParam02'] == 1104006
+    assert chapters[2060724]['SectionID'] == [2161015]
+    assert chapters[2060724]['GameplayParam02'] == 1104017
+
+    # 非樱之岛主题不补线索。
+    now[0] = activity_start(0)
+    assert service.period(1).theme['group'] == 37
+    service.query_activity(1)
+    assert not store.db.execute(
+        'SELECT 1 FROM inventory WHERE player_id=1 AND item_id IN (1104006,1104017)').fetchall()
+
+    # 樱之岛首期: 即使已经记过商店线索标记, 隐藏支线线索仍独立补发且幂等。
+    now[0] = service.rotation.FIRST_END
+    period = service.period(1)
+    assert period.theme['group'] == 33
+    with economy.transaction():
+        service.rotation.put(1, period, 'shop-unlock', 'all', True)
+    def held():
+        return dict(store.db.execute(
+            'SELECT item_id,quantity FROM inventory WHERE player_id=1 AND item_id IN (1104006,1104017)'))
+    service.query_activity(1)
+    assert held() == {1104006: 1, 1104017: 1}
+    service.query_activity(1)
+    assert held() == {1104006: 1, 1104017: 1}
+
+    # 两个隐藏支线可入场、通关，并推进对应任务到可领取。
+    for sid, tid in ((2161012, 5000278), (2161015, 5000281)):
+        with economy.transaction():
+            assert service.admission(1, sid).theme['group'] == 33
+            service.rotation.bind_run(1, sid, f'hidden-{sid}')
+            service.complete(1, f'hidden-{sid}', sid, True)
+        state = next(r for r in map(TASK.decode, service.task_values(1, 9, 72035)['taskList'])
+                     if r['taskId'] == tid)
+        assert state['taskProgress'] == 1 and state['taskStatus'] == 3
+        assert service.claim_task(1, tid, 9, 72035)['code'] == 10
+
+    # 复刻期同样补发 (独立按 period 记账, 不会重复增加已有线索)。
+    now[0] = next_activity_cycle(now[0])
+    later = service.period(1)
+    assert later.theme['group'] == 33
+    service.query_activity(1)
+    assert held() == {1104006: 1, 1104017: 1}
