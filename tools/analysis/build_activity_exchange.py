@@ -14,7 +14,7 @@ ITEMS = dict(wish=1237914, pure=1237925, power=1237900, gold=1237901,
     tools=1204048, battery=1237922, blank=1202080, sword=1202081, cup=1202082,
     star=1202083, wand=1202084, paraiba=1251070, horus=1251140, kushan=1251170,
     sun3=1250073, moon3=1250083, cat3=1250093, green3=1250103,
-    storage=1204054, sand=1202085, shard=1203004, bird=1204044,
+    storage=1204054, sand=1202085, shard=1203004, cheetah=1251100, bird=1204044,
     guitar=1204045, light=1221003, traveller=1260007, shadow_gift=1203010)
 for tier, start in [('c', 1238052), ('s', 1238056), ('g', 1238060), ('x', 1238064)]:
     for part, offset in [('sword', 0), ('wand', 1), ('cup', 2), ('star', 3)]:
@@ -79,15 +79,15 @@ MOON = [
 speed10 1 100 2; speed1 1 50 12; moon 100 50 40; gift1 1 10 60''',
 '''power 30 20 15; gold 10000 20 20; exp 1000 10 10; iron 5 10 30; speed2 1 25 24;
 soul1 5 30 5; air 5 20 15; moon 200 50 80; gift2 1 10 120; wish 1 2 180;
-shard 1 15 200; blank 1 20 60''',
+cheetah 1 15 240; blank 1 20 60''',
 '''power 60 30 30; gold 20000 30 40; exp 2000 10 20; soil 5 10 60; speed4 1 10 48;
 soul2 5 20 10; copper 5 10 30; csword 5 10 25; cwand 5 10 25; ccup 5 10 25; cstar 5 10 25;
-beast 200 50 10; gift3 1 10 300; bird 1 10 200; wish 1 3 180; shard 1 15 200;
+beast 200 50 10; gift3 1 10 300; bird 1 10 200; wish 1 3 180; cheetah 1 15 240;
 sword 1 10 120; cup 1 10 120; star 1 10 120; wand 1 10 120; light 1 1 2400''',
 '''power 60 40 30; gold 20000 40 40; exp 2000 20 20; wood 3 10 72; speed8 1 10 96;
 soul3 5 20 20; silver 3 10 36; ssword 3 10 30; swand 3 10 30; scup 3 10 30; sstar 3 10 30;
 beast 500 50 25; gift1 1 10 60; gift2 1 10 120; gift3 1 10 300; guitar 1 10 200;
-wish 1 4 180; shard 1 20 200; sword 1 10 120; cup 1 10 120; star 1 10 120; wand 1 10 120;
+wish 1 4 180; cheetah 1 20 240; sword 1 10 120; cup 1 10 120; star 1 10 120; wand 1 10 120;
 shadow_gift 1 999 100; random3 1 1 7200; traveller 1 1 1200''']
 
 
@@ -143,7 +143,7 @@ def main():
             'notes': ['Winter fallback gold consumes 10 wooden parts in every stage.',
                       'Winter refresh ticket is 1202085.', 'Sakura raw jewel is 1251170.',
                       'Moon stage 4 mini gift cost is the supplied unit price 60; total 6000 is an arithmetic typo.',
-                      'Moon 原石碎片 aliases 原石残片 1203004.',
+                      'Moon 原石残片 1203004 is replaced by 蓝色晨曦猎豹原石 1251100 (猎豹宝石姬原石) in stages 2-4.',
                       'Goods IDs in the 9-million range are stable compatibility identifiers; client acceptance must be verified before advertisement.'],
             'shops': shops}
     target = ROOT / 'src/x2server/data/activity_exchange_catalog.json'
