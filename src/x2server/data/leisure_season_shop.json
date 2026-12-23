@@ -1,0 +1,486 @@
+{
+  "shopId": 875,
+  "activityId": 74007,
+  "currencyItemId": 1237998,
+  "currencyType": 998,
+  "source": "Shop 875 slots, previous season offers and prices",
+  "goods": [
+    {
+      "goodsId": 1993801,
+      "stage": 1,
+      "unlockLevel": 0,
+      "itemId": 1202903,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 40
+    },
+    {
+      "goodsId": 1993901,
+      "stage": 1,
+      "unlockLevel": 0,
+      "itemId": 1238106,
+      "num": 1,
+      "canBuyTimes": 999,
+      "price": 8
+    },
+    {
+      "goodsId": 1994001,
+      "stage": 1,
+      "unlockLevel": 0,
+      "itemId": 1237907,
+      "num": 5000,
+      "canBuyTimes": 10,
+      "price": 10
+    },
+    {
+      "goodsId": 1994101,
+      "stage": 1,
+      "unlockLevel": 0,
+      "itemId": 1237901,
+      "num": 10000,
+      "canBuyTimes": 10,
+      "price": 4
+    },
+    {
+      "goodsId": 1994201,
+      "stage": 1,
+      "unlockLevel": 0,
+      "itemId": 1203001,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 12
+    },
+    {
+      "goodsId": 1994301,
+      "stage": 1,
+      "unlockLevel": 0,
+      "itemId": 1238047,
+      "num": 10,
+      "canBuyTimes": 5,
+      "price": 6
+    },
+    {
+      "goodsId": 1994401,
+      "stage": 1,
+      "unlockLevel": 0,
+      "itemId": 1237831,
+      "num": 1,
+      "canBuyTimes": 30,
+      "price": 2
+    },
+    {
+      "goodsId": 1994501,
+      "stage": 1,
+      "unlockLevel": 0,
+      "itemId": 1238101,
+      "num": 15,
+      "canBuyTimes": 6,
+      "price": 8
+    },
+    {
+      "goodsId": 1994601,
+      "stage": 1,
+      "unlockLevel": 0,
+      "itemId": 1203004,
+      "num": 1,
+      "canBuyTimes": 20,
+      "price": 40
+    },
+    {
+      "goodsId": 1994801,
+      "stage": 2,
+      "unlockLevel": 20,
+      "itemId": 1206036,
+      "num": 1,
+      "canBuyTimes": 2,
+      "price": 600
+    },
+    {
+      "goodsId": 1994901,
+      "stage": 2,
+      "unlockLevel": 20,
+      "itemId": 1202903,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 40
+    },
+    {
+      "goodsId": 1995001,
+      "stage": 2,
+      "unlockLevel": 20,
+      "itemId": 1238107,
+      "num": 1,
+      "canBuyTimes": 999,
+      "price": 16
+    },
+    {
+      "goodsId": 1995101,
+      "stage": 2,
+      "unlockLevel": 20,
+      "itemId": 1237907,
+      "num": 5000,
+      "canBuyTimes": 10,
+      "price": 10
+    },
+    {
+      "goodsId": 1995201,
+      "stage": 2,
+      "unlockLevel": 20,
+      "itemId": 1237901,
+      "num": 10000,
+      "canBuyTimes": 10,
+      "price": 4
+    },
+    {
+      "goodsId": 1995301,
+      "stage": 2,
+      "unlockLevel": 20,
+      "itemId": 1203002,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 12
+    },
+    {
+      "goodsId": 1995401,
+      "stage": 2,
+      "unlockLevel": 20,
+      "itemId": 1238048,
+      "num": 10,
+      "canBuyTimes": 5,
+      "price": 12
+    },
+    {
+      "goodsId": 1995501,
+      "stage": 2,
+      "unlockLevel": 20,
+      "itemId": 1202080,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 10
+    },
+    {
+      "goodsId": 1995601,
+      "stage": 2,
+      "unlockLevel": 20,
+      "itemId": 1237831,
+      "num": 1,
+      "canBuyTimes": 30,
+      "price": 2
+    },
+    {
+      "goodsId": 1995701,
+      "stage": 2,
+      "unlockLevel": 20,
+      "itemId": 1238102,
+      "num": 15,
+      "canBuyTimes": 6,
+      "price": 18
+    },
+    {
+      "goodsId": 1994701,
+      "stage": 2,
+      "unlockLevel": 20,
+      "itemId": 1203004,
+      "num": 1,
+      "canBuyTimes": 20,
+      "price": 40
+    },
+    {
+      "goodsId": 1995801,
+      "stage": 3,
+      "unlockLevel": 40,
+      "itemId": 1206036,
+      "num": 1,
+      "canBuyTimes": 3,
+      "price": 600
+    },
+    {
+      "goodsId": 1995901,
+      "stage": 3,
+      "unlockLevel": 40,
+      "itemId": 1202903,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 40
+    },
+    {
+      "goodsId": 1996001,
+      "stage": 3,
+      "unlockLevel": 40,
+      "itemId": 1238108,
+      "num": 1,
+      "canBuyTimes": 999,
+      "price": 24
+    },
+    {
+      "goodsId": 1996101,
+      "stage": 3,
+      "unlockLevel": 40,
+      "itemId": 1237907,
+      "num": 5000,
+      "canBuyTimes": 10,
+      "price": 10
+    },
+    {
+      "goodsId": 1996201,
+      "stage": 3,
+      "unlockLevel": 40,
+      "itemId": 1237901,
+      "num": 10000,
+      "canBuyTimes": 10,
+      "price": 4
+    },
+    {
+      "goodsId": 1996301,
+      "stage": 3,
+      "unlockLevel": 40,
+      "itemId": 1203002,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 12
+    },
+    {
+      "goodsId": 1996401,
+      "stage": 3,
+      "unlockLevel": 40,
+      "itemId": 1238049,
+      "num": 10,
+      "canBuyTimes": 5,
+      "price": 18
+    },
+    {
+      "goodsId": 1996501,
+      "stage": 3,
+      "unlockLevel": 40,
+      "itemId": 1202080,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 10
+    },
+    {
+      "goodsId": 1996601,
+      "stage": 3,
+      "unlockLevel": 40,
+      "itemId": 1237831,
+      "num": 1,
+      "canBuyTimes": 30,
+      "price": 2
+    },
+    {
+      "goodsId": 1996701,
+      "stage": 3,
+      "unlockLevel": 40,
+      "itemId": 1238103,
+      "num": 15,
+      "canBuyTimes": 6,
+      "price": 26
+    },
+    {
+      "goodsId": 1996801,
+      "stage": 3,
+      "unlockLevel": 40,
+      "itemId": 1203004,
+      "num": 1,
+      "canBuyTimes": 20,
+      "price": 40
+    },
+    {
+      "goodsId": 1997601,
+      "stage": 4,
+      "unlockLevel": 60,
+      "itemId": 1206036,
+      "num": 1,
+      "canBuyTimes": 4,
+      "price": 600
+    },
+    {
+      "goodsId": 1997701,
+      "stage": 4,
+      "unlockLevel": 60,
+      "itemId": 1202903,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 40
+    },
+    {
+      "goodsId": 1997801,
+      "stage": 4,
+      "unlockLevel": 60,
+      "itemId": 1238109,
+      "num": 1,
+      "canBuyTimes": 999,
+      "price": 30
+    },
+    {
+      "goodsId": 1997901,
+      "stage": 4,
+      "unlockLevel": 60,
+      "itemId": 1237907,
+      "num": 5000,
+      "canBuyTimes": 10,
+      "price": 10
+    },
+    {
+      "goodsId": 1998001,
+      "stage": 4,
+      "unlockLevel": 60,
+      "itemId": 1237901,
+      "num": 10000,
+      "canBuyTimes": 10,
+      "price": 4
+    },
+    {
+      "goodsId": 1998101,
+      "stage": 4,
+      "unlockLevel": 60,
+      "itemId": 1203002,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 12
+    },
+    {
+      "goodsId": 1998201,
+      "stage": 4,
+      "unlockLevel": 60,
+      "itemId": 1238050,
+      "num": 10,
+      "canBuyTimes": 5,
+      "price": 24
+    },
+    {
+      "goodsId": 1998301,
+      "stage": 4,
+      "unlockLevel": 60,
+      "itemId": 1202080,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 10
+    },
+    {
+      "goodsId": 1998401,
+      "stage": 4,
+      "unlockLevel": 60,
+      "itemId": 1237831,
+      "num": 1,
+      "canBuyTimes": 30,
+      "price": 2
+    },
+    {
+      "goodsId": 1998501,
+      "stage": 4,
+      "unlockLevel": 60,
+      "itemId": 1238104,
+      "num": 15,
+      "canBuyTimes": 6,
+      "price": 32
+    },
+    {
+      "goodsId": 1998601,
+      "stage": 4,
+      "unlockLevel": 60,
+      "itemId": 1203004,
+      "num": 1,
+      "canBuyTimes": 20,
+      "price": 40
+    },
+    {
+      "goodsId": 1999401,
+      "stage": 5,
+      "unlockLevel": 80,
+      "itemId": 1206036,
+      "num": 1,
+      "canBuyTimes": 5,
+      "price": 600
+    },
+    {
+      "goodsId": 1999501,
+      "stage": 5,
+      "unlockLevel": 80,
+      "itemId": 1202903,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 40
+    },
+    {
+      "goodsId": 1999601,
+      "stage": 5,
+      "unlockLevel": 80,
+      "itemId": 1238110,
+      "num": 1,
+      "canBuyTimes": 999,
+      "price": 36
+    },
+    {
+      "goodsId": 1999701,
+      "stage": 5,
+      "unlockLevel": 80,
+      "itemId": 1237907,
+      "num": 5000,
+      "canBuyTimes": 10,
+      "price": 10
+    },
+    {
+      "goodsId": 1999801,
+      "stage": 5,
+      "unlockLevel": 80,
+      "itemId": 1237901,
+      "num": 10000,
+      "canBuyTimes": 10,
+      "price": 4
+    },
+    {
+      "goodsId": 1999901,
+      "stage": 5,
+      "unlockLevel": 80,
+      "itemId": 1203002,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 12
+    },
+    {
+      "goodsId": 2000001,
+      "stage": 5,
+      "unlockLevel": 80,
+      "itemId": 1238051,
+      "num": 10,
+      "canBuyTimes": 5,
+      "price": 30
+    },
+    {
+      "goodsId": 2000101,
+      "stage": 5,
+      "unlockLevel": 80,
+      "itemId": 1202080,
+      "num": 1,
+      "canBuyTimes": 10,
+      "price": 10
+    },
+    {
+      "goodsId": 2000201,
+      "stage": 5,
+      "unlockLevel": 80,
+      "itemId": 1237831,
+      "num": 1,
+      "canBuyTimes": 30,
+      "price": 2
+    },
+    {
+      "goodsId": 2000301,
+      "stage": 5,
+      "unlockLevel": 80,
+      "itemId": 1238105,
+      "num": 15,
+      "canBuyTimes": 6,
+      "price": 40
+    },
+    {
+      "goodsId": 2000401,
+      "stage": 5,
+      "unlockLevel": 80,
+      "itemId": 1203004,
+      "num": 1,
+      "canBuyTimes": 20,
+      "price": 40
+    }
+  ]
+}

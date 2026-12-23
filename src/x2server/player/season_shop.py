@@ -1,4 +1,4 @@
-"""Origin Paradox's user-approved shop, scoped to the season instance."""
+"""Battle pass shop, scoped to the season instance."""
 import hashlib
 import json
 import logging
@@ -10,9 +10,9 @@ from .economy import UnresolvedEconomy
 
 
 class SeasonShop:
-    def __init__(self, season):
+    def __init__(self, season, key):
         self.s, self.e, self.store = season, season.e, season.store
-        data = json.loads(files('x2server').joinpath('data/origin_season_shop.json').read_text('utf8'))
+        data = json.loads(files('x2server').joinpath(f'data/{key}_season_shop.json').read_text('utf8'))
         self.shop_id = data['shopId']
         self.currency = data['currencyItemId']
         self.currency_type = data['currencyType']
@@ -56,6 +56,8 @@ class SeasonShop:
         schema = ECONOMY_SCHEMAS['L2C_BuyGoods']
         with self.e.transaction():
             self.s.require(player)
+            if self is not self.s.shop:
+                raise UnresolvedEconomy('inactive season shop')
             receipt = self.store.db.execute('SELECT message,response FROM season_receipts WHERE player_id=? AND instance_id=? AND request_key=?',
                                            (player, self.s.instance, key)).fetchone()
             if receipt:
@@ -92,6 +94,8 @@ class SeasonShop:
         reply = name.replace('C2L_', 'L2C_', 1)
         try:
             self.s.require(player)
+            if self is not self.s.shop:
+                raise UnresolvedEconomy('inactive season shop')
             if name == 'C2L_ShopGoods':
                 result = self.listing(player)
             elif name == 'C2L_QueryGoodsInfo':

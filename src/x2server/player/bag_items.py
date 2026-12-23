@@ -253,10 +253,11 @@ def bag_pushes(economy, player):
     result = [OutboundMessage("L2C_HeroUpdate", {"code": 10,
         "heros": [encode_hero_data(h, season=economy.season, player_id=player) for h in economy.store.get(player)["snapshot"].get("heroes", [])]})]
     if economy.store.db.execute("SELECT 1 FROM sqlite_master WHERE name='equipment_instances'").fetchone():
-        # values() needs only store; avoid constructing a service/committing DDL
+        # Supply the store and current season without running service DDL
         # from inside the caller's transaction when replaying a receipt.
         reader = object.__new__(EquipmentService)
         reader.store = economy.store
+        reader.economy = economy
         result.append(OutboundMessage("L2C_EquipUpdate", {"code": 10, **reader.values(player)}))
     return (*result, *economy.pushes(player))
 

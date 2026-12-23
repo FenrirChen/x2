@@ -282,9 +282,9 @@ class ShopService:
             raise ProtocolError("shop requested before login")
         name = CORE_MESSAGE_REGISTRY.name_for(packet.message_id)
         request = ECONOMY_SCHEMAS[name].decode(packet.body)
-        season_shop = self.economy.season.shop
-        if season_shop.owns(name, request):
-            return await season_shop.handle(context, packet, name, request)
+        for season_shop in self.economy.season.shops.values():
+            if season_shop.owns(name, request):
+                return await season_shop.handle(context, packet, name, request)
         activity = getattr(self.economy, 'activity', None)
         if activity and activity.runtime.exchange.owns(name, request):
             return await activity.runtime.exchange.handle(context, packet, name, request)

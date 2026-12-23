@@ -48,10 +48,32 @@ def test_season_35_days_and_return_keeps_ticket_inventory(env):
     assert s.calendar()['start_sec']==ANCHOR and s.calendar()['end_sec']==ANCHOR+DURATION
     e.clock=lambda:ANCHOR+DURATION
     assert current_season(e.clock())['key']=='moon' and not s.active(1)
-    e.clock=lambda:ANCHOR+3*DURATION
+    e.clock=lambda:ANCHOR+4*DURATION
     assert s.active(1) and s.instance!=first
     assert s.state(1)['exp']==0
     assert store.db.execute('SELECT quantity FROM inventory WHERE player_id=1 AND item_id=1202901').fetchone()[0]==27
+
+
+def test_recurring_seasons_have_distinct_progress_and_continuous_dates(env):
+    from x2server.player.season_schedule import MOON_START
+    from x2server.player.login import relic_item_ids
+    store, e, s = env
+    seen = {s.instance}
+    relics = sorted(relic_item_ids())
+    for i in range(9):
+        start = MOON_START + i * DURATION
+        activity = (74004, 74007, 74001)[i % 3]
+        e.clock = lambda: start
+        assert s.active(1) and s.ACTIVITY == activity and s.instance not in seen
+        seen.add(s.instance)
+        assert s.calendar()['start_sec'] == start
+        assert s.calendar()['end_sec'] == start + DURATION
+        assert current_season(start + DURATION - 1)['activity'] == activity
+        state = s.state(1)
+        assert state['exp'] == 0 and state['relics'] == relics[:i]
+        state.update(exp=680, relics=relics[:i+1])
+        with e.transaction():
+            s.write(1, state)
 
 
 def test_weekly_calendar_first_extension_and_all_boundaries(env):

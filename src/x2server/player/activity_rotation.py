@@ -24,14 +24,26 @@ class ActivityRotation:
 
     FIRST_END = int(datetime(2026,10,19,tzinfo=timezone(timedelta(hours=8))).timestamp())
 
-    # Fixed user-approved order, including every subsequent eight-event cycle.
+    # Historical order for the first two eight-event cycles.
     # Catalog/state slots remain unchanged so existing rewards keep their owner.
     # E Feng, Sakura, YueXi, Winter, Panorama, ZhuQue, ZhenXun, Treasure.
     # Append Treasure so every already scheduled first-cycle week stays put.
     CYCLE_ORDER = (0, 1, 6, 4, 3, 5, 2, 7)
 
+    # Two original rotations precede the first new Sakura week in February.
+    EXTENDED_ORDER = (0, 1, 8, 6, 4, 3, 5, 2, 7)
+    EXTENDED_START = 16
+    SAKURA_END_BASE = 2_000_000
+
+    def cycle_slot(self, week):
+        if week < self.EXTENDED_START:
+            cycle, position = divmod(week, len(self.CYCLE_ORDER))
+            return cycle, self.CYCLE_ORDER[position]
+        cycle, position = divmod(week - self.EXTENDED_START, len(self.EXTENDED_ORDER))
+        return cycle + 2, self.EXTENDED_ORDER[position]
+
     def theme_slot(self, calendar_index):
-        return self.CYCLE_ORDER[calendar_index % len(self.themes)]
+        return self.cycle_slot(calendar_index)[1]
 
     def __init__(self, store, clock):
         self.store, self.clock = store, clock
@@ -59,6 +71,13 @@ class ActivityRotation:
                     raise ValueError(f'conflicting POV chapter {key}')
                 rows[key] = row
             self.catalog['tables']['POVChapterInfo'] = sorted(rows.values(), key=lambda row: row['ChapterID'])
+        end = json.loads(files('x2server').joinpath('data/sakura_end.json').read_text('utf8'))
+        self.sakura_shops = end['shops']
+        self.themes.append(end['theme'])
+        self.catalog['tables']['ActivityReal'].extend(end['theme']['activities'])
+        self.catalog['tables']['SectionTable'].extend(end['sections'])
+        self.catalog['closed_section_ids'] = sorted(set(self.catalog.get('closed_section_ids', ()))
+                                                    - set(end['theme']['section_ids']))
         self.state_slots = {t.get('state_slot', i): i for i, t in enumerate(self.themes)}
         self.section_groups = {sid: t['group'] for t in self.themes for sid in t['section_ids']}
         if len(self.section_groups) != sum(len(t['section_ids']) for t in self.themes):
@@ -110,11 +129,12 @@ class ActivityRotation:
         if now < self.anchor:
             return None
         calendar_index = 0 if now < self.first_end else 1 + (now - self.first_end) // self.SECONDS
-        cycle = calendar_index // len(self.themes)
-        slot = self.theme_slot(calendar_index)
+        cycle, slot = self.cycle_slot(calendar_index)
         theme = self.themes[slot]
         index = cycle * self.state_cycle_size + theme.get('state_slot', slot)
-        if calendar_index > 0:
+        if slot == 8:
+            index = self.SAKURA_END_BASE + cycle
+        elif calendar_index > 0:
             index += 1_000_000  # New weekly periods cannot reuse old five-day rewards.
         start, end = self.bounds(calendar_index)
         return ActivityPeriod(index, start, end, theme)
@@ -170,6 +190,12 @@ class ActivityRotation:
         if state_slot not in self.state_slots:
             raise ValueError('activity is closed')
         slot = self.state_slots[state_slot]
-        calendar_index = cycle * len(self.themes) + self.CYCLE_ORDER.index(slot)
+        if row['period'] >= self.SAKURA_END_BASE:
+            cycle, slot = row['period'] - self.SAKURA_END_BASE, 8
+        if cycle < 2:
+            calendar_index = cycle * len(self.CYCLE_ORDER) + self.CYCLE_ORDER.index(slot)
+        else:
+            calendar_index = (self.EXTENDED_START + (cycle - 2) * len(self.EXTENDED_ORDER)
+                              + self.EXTENDED_ORDER.index(slot))
         start, end = self.bounds(calendar_index)
         return ActivityPeriod(row['period'], start, end, self.themes[slot])

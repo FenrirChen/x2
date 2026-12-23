@@ -5,6 +5,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 import json
 import logging
+from importlib.resources import files
 from pathlib import Path
 
 from x2server.messages.battle import OUTSIDE_ITEM
@@ -25,7 +26,9 @@ class RewardGrant:
 
 class SectionRewardCatalog:
     def __init__(self):
-        target = Path(__file__).resolve().parents[3] / "analysis/reward/section_reward_catalog.json"
+        target = files("x2server").joinpath("data", "offline_catalogs", "section_reward_catalog.json")
+        if not target.is_file():
+            target = Path(__file__).resolve().parents[3] / "analysis/reward/section_reward_catalog.json"
         data = json.loads(target.read_text(encoding="utf-8"))
         self.sections = {row["section_id"]: row for row in data["sections"]}
         if len(self.sections) != data["total_sections"]:

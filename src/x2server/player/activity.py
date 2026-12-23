@@ -32,6 +32,9 @@ class ActivityService:
         self.tables = self.rotation.catalog['tables']
         self.conditions = {r['TaskConditionID']: r for r in self.tables['TaskCondition']}
         self.tasks = {r['ChallengeTaskID']: r for r in self.tables['ActivityTask']}
+        # The source duplicates 真名's condition on 谎言. Keep the raw catalog intact.
+        if self.tasks[5000506]['TaskConditionID'] == 650406:
+            self.tasks[5000506] = dict(self.tasks[5000506], TaskConditionID=650407)
         self.food_tasks = {r['ChallengeTaskID']: r for r in self.tables['NewYearFoodTask']}
         # Keep recovered source prices intact; apply the event discount once.
         self.boxes = {r['BoxID']: {**r, 'CostNum': r['CostNum'] // 2}
@@ -60,6 +63,9 @@ class ActivityService:
                 for section in aliases:
                     self.daily_limits[section] = 1
                     self.daily_limit_aliases[section] = canonical
+        # 琼岛危境 uses StartLevelByItem. Only the flag drop is daily-limited.
+        self.daily_limits.pop(2161332, None)
+        self.daily_limit_aliases.pop(2161332, None)
         # E Feng's final challenge is repeatable within the same day.
         self.daily_limits.pop(2161125, None)
         self.daily_limit_aliases.pop(2161125, None)
@@ -271,6 +277,13 @@ class ActivityService:
         from x2server.messages.core import INT_PAIR
         from .endless import KILLS
         with self.economy.transaction():
+            if period.theme['group'] == 95 and self.rotation.once(player, period, 'sakura-lies-v1'):
+                # Reconcile unclaimed progress from the durable ledger, never repay a claim.
+                state = self.rotation.get(player, period, 'tasks', 5000506, {})
+                if not state.get('claimed'):
+                    cleared = self.rotation.get(player, period, 'clear', 2161307, 0)
+                    self.rotation.put(player, period, 'tasks', 5000506,
+                                      {'progress': int(bool(cleared)), 'claimed': False})
             if self.rotation.once(player, period, 'bag-obtained-repair-v1'):
                 # The old bag path paid currencies but never notified activity
                 # progress. Receipt + committed grant prove a successful use.
@@ -426,6 +439,15 @@ class ActivityService:
             used = sum(bool(CHECKOUT.decode(r[0]).get('success')) for r in rows)
         return used
 
+    def sakura_chapter_done(self, player, period, chapter):
+        return all(self.rotation.get(player, period, 'clear', sid, 0)
+                   for sid in self.chapters[chapter]['SectionID'])
+
+    def sakura_relic_slots(self, player):
+        row = self.store.db.execute('SELECT quantity FROM inventory WHERE player_id=? AND item_id=1290234',
+                                    (player,)).fetchone()
+        return min(9, row[0]) if row else 0
+
     def admission(self, player, section):
         if section not in self.rotation.section_groups:
             return None
@@ -436,6 +458,24 @@ class ActivityService:
             raise UnresolvedEconomy('activity daily challenge limit reached')
         row = self.sections[section]
         chapter = self.chapters.get(row.get('ChapterID'), {})
+        if period.theme['group'] == 95:
+            unlock = enum(chapter.get('UnlockType'))
+            if unlock == 2 and not self.rotation.get(player, period, 'clear', chapter['GameplayParam02'], 0):
+                raise UnresolvedEconomy('Sakura End challenge requires the story clear')
+            # CheckBranchSectionOpen / CheckBranchBackSectionOpen. The other
+            # route opens after the selected terminal, and both precede the join.
+            if unlock == 5:
+                choice = self.rotation.get(player, period, 'branch', chapter['GameplayParam01'], 1)
+                if choice != chapter['GameplayParam02'] and not self.sakura_chapter_done(
+                        player, period, chapter['GameplayParam03']):
+                    raise UnresolvedEconomy('complete the selected Sakura End branch first')
+            if unlock == 6 and not all(self.sakura_chapter_done(player, period, cid)
+                                       for cid in (chapter['GameplayParam02'], chapter['GameplayParam03'])):
+                raise UnresolvedEconomy('Sakura End requires both branches')
+            if section == 2161332 and not self.store.db.execute(
+                    'SELECT 1 FROM inventory WHERE player_id=? AND item_id=1290235 AND quantity>0',
+                    (player,)).fetchone():
+                raise UnresolvedEconomy('Sakura End requires a purification flag')
         previous = self.chapters.get(chapter.get('PreChapter'))
         if previous and not all(self.rotation.get(player, period, 'clear', sid, 0)
                                 for sid in previous.get('SectionID', [])):
@@ -482,6 +522,10 @@ class ActivityService:
         if row['section_id'] != section or row['settled']:
             raise UnresolvedEconomy('activity run mismatch or replay')
         if success:
+            if section == 2161332:
+                # Charge only a successful checkout, like the refundable stamina
+                # cost. The surrounding transaction includes rewards and receipt.
+                self.spend(player, period, 1290235, 1, 'sakura-flag:' + uuid)
             if section in self.daily_limits:
                 used = self.daily_uses(player, period, section, exclude_uuid=uuid)
                 if used >= self.daily_limits[section]:

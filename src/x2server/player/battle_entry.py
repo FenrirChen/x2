@@ -66,7 +66,7 @@ class BattleEntryCatalog:
             economy.social.admission(player_id, section_id)
         if section_type == 20:
             if not economy or section_id not in economy.season.section_configs:
-                raise EntryDenied("season section is not part of Origin Paradox")
+                raise EntryDenied("section is not part of the active season")
             try:
                 economy.season.admission(player_id, section_id)
             except ValueError as exc:

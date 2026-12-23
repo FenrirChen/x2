@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+from operator import itemgetter
 import tempfile
 import json
 import logging
@@ -25,12 +26,14 @@ import sqlite3
 import threading
 import time
 import zipfile
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from collections.abc import Iterator
 
 from .store import validate_snapshot
+from .transactions import is_database_busy
 
 SAVE_FORMAT = "X2_REVIVAL_SAVE"
 SAVE_FORMAT_VERSION = 1
@@ -112,7 +115,8 @@ REMAPPABLE = {
         "equipment_main_growth": ["equip_id"],
         "college_washing_pending": ["equip_id"],
         "college_washing_receipts": ["equip_id"],
-        "snapshot": ["heroes[].equips[].equip_id"],
+        "snapshot": ["heroes[].equips[].equip_id", "heroes[].season_equips[].equip_id"],
+        "season_state": ["state_json.equip_obtained", "state_json.equip_growth"],
     }),
     "fight_drop_observations": ("id", {
         "fight_drop_items": ["report_id"],
@@ -152,6 +156,10 @@ COLUMN_NAME_RE = re.compile(r"[a-z_][a-z_0-9]*")
 
 class AccountOnlineError(ValueError):
     """The target logged in while import validation/backup was running."""
+
+
+class SaveBusyError(RuntimeError):
+    """The game database did not yield its writer slot in time."""
 
 
 class SaveBoundaryError(RuntimeError):
@@ -197,9 +205,8 @@ class _BlobSpool:
         self.total += len(value)
         if self.total > MAX_TOTAL_UNCOMPRESSED:
             raise ValueError('export uncompressed limit exceeded')
-        offset = self.output.tell()
         self.output.write(value)
-        self.entries.append((offset, len(value), hashlib.sha256(value).hexdigest()))
+        self.entries.append((len(value), hashlib.sha256(value).hexdigest()))
 
 
 class SaveManager:
@@ -303,7 +310,8 @@ class SaveManager:
         from .diagnostic_retention import KEEP_SECONDS
         cutoff = int(time.time()) - KEEP_SECONDS
         log.info('export start player=%s', player_id)
-        with self._lock, tempfile.TemporaryFile() as blob_file:
+        with self._lock, tempfile.SpooledTemporaryFile(max_size=10 * 1024 * 1024) as blob_file, \
+                tempfile.TemporaryFile() as document:
             db = self.db
             db.execute('BEGIN DEFERRED')
             buffer = io.BytesIO()
@@ -318,44 +326,62 @@ class SaveManager:
                     validate_snapshot(snapshot)
                     digest = hashlib.sha256()
                     json_size = 0
-                    with archive.open(_zip_info('save.json'), 'w') as output:
-                        def write(value):
-                            nonlocal json_size
-                            data = value.encode('utf-8')
-                            json_size += len(data)
-                            if json_size > MAX_ENTRY_UNCOMPRESSED or json_size + blobs.total > MAX_TOTAL_UNCOMPRESSED:
-                                raise ValueError('export uncompressed limit exceeded')
-                            digest.update(data)
-                            output.write(data)
-                        def encode(value):
-                            return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
-                        write('{"snapshot":' + encode(snapshot) + ',"tables":{')
-                        for index, table in enumerate(PLAYER_TABLES):
-                            if index:
-                                write(',')
-                            write(encode(table) + ':{"rows":[')
-                            blob_refs = set()
-                            for row_index, row in enumerate(self._iter_export_table(db, table, player_id, blobs, cutoff)):
-                                row = self._validate_row(table, row, player_id, blob_refs)
-                                if row_index:
-                                    write(',')
-                                write(encode(row))
-                            write(']}')
-                        write('}}')
+                    def write(value):
+                        nonlocal json_size
+                        data = value.encode('utf-8')
+                        json_size += len(data)
+                        if json_size > MAX_ENTRY_UNCOMPRESSED or json_size + blobs.total > MAX_TOTAL_UNCOMPRESSED:
+                            raise ValueError('export uncompressed limit exceeded')
+                        digest.update(data)
+                        document.write(data)
+                    def encode(value):
+                        return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
+                    write('{"snapshot":' + encode(snapshot) + ',"tables":{')
+                    for index, table in enumerate(PLAYER_TABLES):
+                        if index:
+                            write(',')
+                        write(encode(table) + ':{"rows":[')
+                        validate = self._row_validator(table, player_id, set()) if self.exists(table) else None
+                        batch = []
+                        separator = ''
+                        for row in self._iter_export_table(db, table, player_id, blobs, cutoff):
+                            validate(row)
+                            batch.append(row)
+                            if len(batch) >= 512 or any(isinstance(v, str) and len(v) > 8192 for v in row.values()):
+                                write(separator + encode(batch)[1:-1])
+                                batch.clear()
+                                separator = ','
+                        if batch:
+                            write(separator + encode(batch)[1:-1])
+                        write(']}')
+                    write('}}')
                     db.execute('COMMIT')
                 except BaseException:
                     if db.in_transaction:
                         db.execute('ROLLBACK')
                     raise
+                # Compression can be slow on a small server. Release the WAL
+                # read snapshot before touching the compressor, including backups.
+                document.seek(0)
+                with archive.open(_zip_info('save.json'), 'w') as output:
+                    while chunk := document.read(256 * 1024):
+                        output.write(chunk)
                 checksums = {'save.json': digest.hexdigest()}
-                for index, (offset, length, checksum) in enumerate(blobs.entries):
+                blob_file.seek(0)
+                for index, (length, checksum) in enumerate(blobs.entries):
                     name = f'blobs/{index:06d}.bin'
                     checksums[name] = checksum
-                    blob_file.seek(offset)
-                    with archive.open(_zip_info(name), 'w') as output:
+                    info = _zip_info(name)
+                    # Store small binary histories directly when even uncompressed
+                    # entries plus ZIP metadata fit comfortably within the limit.
+                    if json_size + blobs.total + len(blobs.entries) * 256 < MAX_UPLOAD_BYTES // 2:
+                        info.compress_type = zipfile.ZIP_STORED
+                    with archive.open(info, 'w') as output:
                         remaining = length
                         while remaining:
                             chunk = blob_file.read(min(1024 * 1024, remaining))
+                            if not chunk:
+                                raise OSError('truncated binary snapshot')
                             output.write(chunk)
                             remaining -= len(chunk)
                 manifest = {'format': SAVE_FORMAT, 'format_version': SAVE_FORMAT_VERSION,
@@ -456,9 +482,9 @@ class SaveManager:
                 raise ValueError("存档缺少 manifest.json/save.json")
             manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
             save_bytes = zf.read("save.json")
-            for name in names:
-                if name.startswith("blobs/"):
-                    blobs[name] = zf.read(name)
+            for entry in infos:
+                if entry.filename.startswith("blobs/"):
+                    blobs[entry.filename] = zf.read(entry)
         self._validate_manifest(manifest, blobs, save_bytes)
         save_doc = json.loads(save_bytes)
         del save_bytes
@@ -507,8 +533,10 @@ class SaveManager:
                 raise ValueError(f"{table} rows 非法")
             if rows and not self.exists(table):
                 raise ValueError(f"存档包含本服务器不存在的表 {table}")
-            for index, row in enumerate(rows):
-                rows[index] = self._validate_row(table, row, source_pid, blob_refs)
+            if rows:
+                validate = self._row_validator(table, source_pid, blob_refs)
+                for row in rows:
+                    validate(row)
             rows_by_table[table] = rows
         missing_blobs = blob_refs - set(blobs)
         if missing_blobs:
@@ -553,23 +581,39 @@ class SaveManager:
         if set(checksums) != {"save.json"} | set(blobs):
             raise ValueError("checksums 条目与 ZIP 内容不符")
 
-    def _validate_row(self, table: str, row: Any, source_pid: int,
-                      blob_refs: set[str]) -> dict[str, Any]:
-        if not isinstance(row, dict):
-            raise ValueError(f"{table} 行非法")
+    def _row_validator(self, table, source_pid, blob_refs):
+        # Precompute column rules once. JSON rows are already private to the
+        # import plan, so validating them requires no second copy.
         schema = self.columns(table)
-        unknown = set(row) - set(schema)
-        if unknown:
-            raise ValueError(f"{table} 行含未知列 {sorted(unknown)[:3]}")
-        checked: dict[str, Any] = {}
-        for name, value in row.items():
-            checked[name] = self._validate_value(table, name, schema[name], value, blob_refs)
+        required = {k for k, col in schema.items() if col['notnull'] and col['dflt_value'] is None}
+        rules = []
         for name, col in schema.items():
-            if name not in checked and col["notnull"] and col["dflt_value"] is None:
-                raise ValueError(f"{table}.{name} 缺失 NOT NULL 值")
-        if "player_id" in checked and checked["player_id"] != source_pid:
-            raise ValueError(f"{table} 行 player_id 与 manifest 不一致")
-        return checked
+            decl = (col['type'] or '').upper()
+            kind = int if 'INT' in decl else str if 'TEXT' in decl or 'CHAR' in decl else None
+            rules.append((name, col, kind))
+
+        def validate(row):
+            if not isinstance(row, dict):
+                raise ValueError(f"{table} 行非法")
+            if row.keys() != schema.keys():
+                unknown = row.keys() - schema.keys()
+                if unknown:
+                    raise ValueError(f"{table} 行含未知列 {sorted(unknown)[:3]}")
+                missing = required - row.keys()
+                if missing:
+                    raise ValueError(f"{table}.{min(missing)} 缺失 NOT NULL 值")
+            for name, col, kind in rules:
+                if name not in row:
+                    continue
+                value = row[name]
+                if kind is int and type(value) is int and -MAX_INT <= value <= MAX_INT:
+                    continue
+                if kind is str and type(value) is str and len(value) <= MAX_TEXT:
+                    continue
+                self._validate_value(table, name, col, value, blob_refs)
+            if "player_id" in row and row["player_id"] != source_pid:
+                raise ValueError(f"{table} 行 player_id 与 manifest 不一致")
+        return validate
 
     def _validate_value(self, table: str, name: str, col: dict[str, Any],
                         value: Any, blob_refs: set[str]) -> Any:
@@ -608,6 +652,146 @@ class SaveManager:
 
     # -- import --------------------------------------------------------------
 
+    @contextmanager
+    def _write_window(self, offline_check):
+        """Wait between attempts without holding the global gameplay barrier.
+
+        Never retry after BEGIN succeeds. A failed transaction must roll back
+        before releasing the barrier, including a failed COMMIT.
+        """
+        db = self.db
+        timeout = db.execute("PRAGMA busy_timeout").fetchone()[0]
+        deadline = time.monotonic() + 2
+        delay = .002
+        try:
+            db.execute("PRAGMA busy_timeout=3")
+            while True:
+                with self.store.import_write():
+                    if offline_check is not None and not offline_check():
+                        raise AccountOnlineError('target is online')
+                    try:
+                        db.execute("BEGIN IMMEDIATE")
+                    except sqlite3.OperationalError as exc:
+                        if not is_database_busy(exc):
+                            raise
+                    else:
+                        try:
+                            acquired = getattr(self.store, 'writer_acquired', None)
+                            if acquired is not None:
+                                acquired()
+                            yield
+                            db.execute("COMMIT")
+                        finally:
+                            if db.in_transaction:
+                                db.execute("ROLLBACK")
+                        return
+                if time.monotonic() >= deadline:
+                    raise SaveBusyError('database busy, retry import later')
+                time.sleep(delay)
+                delay = min(delay * 2, .05)
+        finally:
+            db.execute(f"PRAGMA busy_timeout={timeout}")
+
+    @contextmanager
+    def _stage_rows(self, plan, player_id):
+        """Build private TEMP tables before excluding gameplay writers.
+
+        Special IDs depend on live rows after deletion. Keep those tables
+        on the regular remapping path. Use only trusted schema identifiers.
+        """
+        db = self.db
+        staged = {}
+        special = set(REMAPPABLE) | set(BOSS_ID_COLUMNS) | {'season_state'}
+        for _, refs in REMAPPABLE.values():
+            special.update(refs)
+        try:
+            db.execute('BEGIN DEFERRED')
+            try:
+                # Collect run keys only once, not once per destination table.
+                db.execute('CREATE TEMP TABLE incoming_run_keys (key TEXT PRIMARY KEY, replacement TEXT) WITHOUT ROWID')
+                # Keep a modest hot working set for staged binary history.
+                # Larger saves can still spill to disk. Main DB is unaffected.
+                db.execute('PRAGMA temp.cache_size=-16384')
+                for table, column in UUID_FAMILY_COLUMNS.items():
+                    db.executemany('INSERT OR IGNORE INTO temp.incoming_run_keys(key) VALUES (?)',
+                                   ((r[column],) for r in plan.rows[table] if isinstance(r.get(column), str)))
+                for table in PLAYER_TABLES:
+                    rows = plan.rows[table]
+                    if table in special or len(rows) < 128:
+                        continue
+                    schema = self.columns(table)
+                    columns = tuple(schema)
+                    if not columns or any(row.keys() != schema.keys() for row in rows):
+                        continue  # Legacy saves may rely on per-row defaults.
+                    if not all(COLUMN_NAME_RE.fullmatch(c) for c in columns):
+                        raise SaveBoundaryError('unexpected column name')
+                    if table == 'player_mail':
+                        columns = tuple(c for c in columns if c != 'id')
+                    names = ','.join(columns)
+                    db.execute(f'CREATE TEMP TABLE incoming_{table} ({names})')
+                    marks = ','.join('?' for _ in columns)
+                    # Column names and types were validated above. Only BLOB
+                    # columns need reference resolution; use a C-level tuple
+                    # projection for the common same-account scalar case.
+                    binary = [c for c in columns if 'BLOB' in (schema[c]['type'] or '').upper()]
+                    project = itemgetter(*columns)
+                    if not binary and len(columns) > 1 and plan.source_player_id == player_id:
+                        values = map(project, rows)
+                    else:
+                        def resolved_rows():
+                            for row in rows:
+                                resolved = dict(row, player_id=player_id)
+                                for c in binary:
+                                    if isinstance(row[c], dict):
+                                        resolved[c] = plan.blobs[row[c]['$blob']]
+                                yield tuple(resolved[c] for c in columns)
+                        values = resolved_rows()
+                    db.executemany(f'INSERT INTO temp.incoming_{table} VALUES ({marks})', values)
+                    staged[table] = names
+                db.execute('COMMIT')
+            except BaseException:
+                if db.in_transaction:
+                    db.rollback()
+                raise
+            yield staged
+        finally:
+            db.execute('DROP TABLE IF EXISTS temp.incoming_run_keys')
+            for table in staged:
+                db.execute(f'DROP TABLE IF EXISTS temp.incoming_{table}')
+
+    def _unchanged_tables(self, db, player_id, staged):
+        # Direct-owner histories only. Battle UUIDs are rechecked below. Compare
+        # *inside* the transaction so concurrent account changes are not missed.
+        # Match archive order and multiplicity, not just counts or set equality.
+        unchanged = set()
+        for table in ('inventory', 'economy_events', 'economy_grants', 'achievement_events',
+                      'activity_events', 'season_events', 'battle_entries'):
+            if table not in staged:
+                continue
+            incoming = f'temp.incoming_{table}'
+            count, first, last = db.execute(
+                f'SELECT count(*), min(rowid), max(rowid) FROM main.{table} WHERE player_id=?',
+                (player_id,)).fetchone()
+            if count != db.execute(f'SELECT count(*) FROM {incoming}').fetchone()[0]:
+                continue
+            differs = ' OR '.join(f'a.{c} IS NOT b.{c}' for c in self.columns(table))
+            if last - first + 1 == count:
+                # A contiguous rowid range has the same ordering as the archive.
+                # Avoid a window sort for bulk-loaded histories.
+                if not db.execute(
+                        f'SELECT 1 FROM {incoming} b JOIN main.{table} a ON a.rowid=b.rowid+? '
+                        f'WHERE {differs} LIMIT 1', (first - 1,)).fetchone():
+                    unchanged.add(table)
+                continue
+            changed = db.execute(
+                f'WITH current_rows AS (SELECT row_number() OVER (ORDER BY rowid) AS pos, * '
+                f'FROM main.{table} WHERE player_id=?) '
+                f'SELECT 1 FROM current_rows a JOIN {incoming} b ON b.rowid=a.pos '
+                f'WHERE {differs} LIMIT 1', (player_id,)).fetchone()
+            if not changed:
+                unchanged.add(table)
+        return unchanged
+
     def import_save(self, player_id: int, data: bytes, *, actor: str = "save-manager", offline_check=None, limits=None) -> dict[str, Any]:
         """Validate, back up the current archive, then land the new state in a
         single transaction. Any failure rolls the database back completely."""
@@ -626,25 +810,30 @@ class SaveManager:
             if target is None:
                 raise KeyError(player_id)
             self._validate_references(plan)
-            from .diagnostic_retention import prune_plan, KEEP_SECONDS
+            from .diagnostic_retention import prune_plan, prune_account, KEEP_SECONDS
             trimmed = prune_plan(plan, int(time.time()) - KEEP_SECONDS)
             log.info('import diagnostic plan retention player=%s rows=%s', player_id, trimmed)
             log.info('import validated player=%s elapsed=%.3fs', player_id, time.monotonic() - started)
-            backup_path = self._write_backup(player_id, target["account"])
+            from .system_mail import remember_once_mail_history
             db = self.db
-            with self.store.import_write():
-                if offline_check is not None and not offline_check():
-                    raise AccountOnlineError('target is online')
-                write_started = time.monotonic()
-                log.info('import write start player=%s', player_id)
-                db.execute("BEGIN IMMEDIATE")
-                try:
+            with self._stage_rows(plan, player_id) as staged:
+                backup_path = self._write_backup(player_id, target["account"])
+                with self._write_window(offline_check):
+                    write_started = time.monotonic()
                     if limits is not None:
                         limits.check(db, 'import', player_id, time.time())
-                    from .system_mail import remember_once_mail_history
                     remember_once_mail_history(db, player_id)
-                    self._delete_target_state(db, player_id, plan.preserve_tables)
-                    uuid_map = self._compute_uuid_map(db, plan, target["id"])
+                    unchanged = self._unchanged_tables(db, player_id, staged)
+                    self._delete_target_state(db, player_id, plan.preserve_tables | unchanged)
+                    uuid_map = self._compute_uuid_map(db, target["id"])
+                    if uuid_map and 'battle_entries' in unchanged:
+                        # A surviving foreign run can still force a remap. Its
+                        # associated receipts have already been removed above.
+                        db.execute('DELETE FROM battle_entries WHERE player_id=?', (player_id,))
+                        unchanged.remove('battle_entries')
+                    if uuid_map and staged.keys() & UUID_FAMILY_COLUMNS.keys():
+                        db.executemany('UPDATE temp.incoming_run_keys SET replacement=? WHERE key=?',
+                                       ((new, old) for old, new in uuid_map.items()))
                     key_maps = {table: self._compute_key_map(db, table, plan, target["id"])
                                 for table in GLOBAL_KEY_COLUMNS}
                     existing_bosses = self._existing_candidates(db, "world_boss_runs", "boss_id", {r["boss_id"] for r in plan.rows["world_boss_runs"]}) if self.exists("world_boss_runs") else set()
@@ -655,7 +844,18 @@ class SaveManager:
                     drop_map = self._insert_drop_observations(db, player_id, plan, uuid_map)
                     snapshot = self._remap_snapshot(plan.snapshot, equip_map)
                     for table in PLAYER_TABLES:
-                        if table in ("equipment_instances", "fight_drop_observations"):
+                        if table in unchanged or table in ("equipment_instances", "fight_drop_observations"):
+                            continue
+                        if table in staged and not key_maps.get(table):
+                            names = staged[table]
+                            projection = names
+                            if table in UUID_FAMILY_COLUMNS and uuid_map:
+                                key = UUID_FAMILY_COLUMNS[table]
+                                mapped = ('COALESCE((SELECT replacement FROM temp.incoming_run_keys '
+                                          f'WHERE key=src.{key}),src.{key})')
+                                projection = ','.join(mapped if c == key else c for c in names.split(','))
+                            db.execute(f'INSERT INTO main.{table} ({names}) SELECT {projection} '
+                                       f'FROM temp.incoming_{table} src ORDER BY src.rowid')
                             continue
                         self._insert_rows(db, table, player_id, plan.rows[table],
                                           equip_map, drop_map, plan, uuid_map, key_maps, boss_map)
@@ -663,45 +863,37 @@ class SaveManager:
                     db.execute("UPDATE players SET snapshot=?, revision=revision+1 WHERE id=?",
                                (json.dumps(snapshot, ensure_ascii=False, allow_nan=False,
                                            sort_keys=True), player_id))
-                    from .diagnostic_retention import prune_account, KEEP_SECONDS
                     pruned = prune_account(db, player_id, int(time.time()) - KEEP_SECONDS)
-                    log.info('import diagnostic retention player=%s rows=%s', player_id, pruned)
                     self._bump_sequences(db)
                     counts = {t: len(plan.rows[t]) for t in PLAYER_TABLES}
                     if limits is not None:
                         limits.record(db, 'import', player_id, time.time())
-                    db.execute("COMMIT")
-                except BaseException:
-                    db.execute("ROLLBACK")
-                    raise
-            log.info('import write done player=%s write_elapsed=%.3fs total_elapsed=%.3fs', player_id, time.monotonic() - write_started, time.monotonic() - started)
+                write_elapsed = time.monotonic() - write_started
+            log.info('import diagnostic retention player=%s rows=%s staged=%s unchanged=%s',
+                     player_id, pruned, len(staged), len(unchanged))
+            log.info('import write done player=%s write_elapsed=%.3fs total_elapsed=%.3fs', player_id, write_elapsed, time.monotonic() - started)
             self._write_audit_log(target["account"], backup_path, plan, counts, actor)
             return {"account": target["account"], "backup": str(backup_path), "rows": counts}
 
-    def _compute_uuid_map(self, db: sqlite3.Connection, plan: ImportPlan,
-                          account_id: int) -> dict[str, str]:
+    def _compute_uuid_map(self, db: sqlite3.Connection, account_id: int) -> dict[str, str]:
         """Remap run uuids that collide with another account's surviving rows.
 
         The whole uuid family is remapped together so the entry/receipt/wire/run
         joins stay intact. Keys only collide across accounts (the target's own
-        rows were just deleted), which is exactly the cross-account case; a
+        rows were deleted or explicitly excluded from this lookup); a
         same-account round-trip keeps every key verbatim.
         """
-        incoming: set[str] = set()
-        for table, column in UUID_FAMILY_COLUMNS.items():
-            for row in plan.rows[table]:
-                value = row.get(column)
-                if isinstance(value, str):
-                    incoming.add(value)
         existing: set[str] = set()
         for table, column in UUID_FAMILY_COLUMNS.items():
             if self.exists(table):
-                existing.update(self._existing_candidates(db, table, column, incoming))
-        mapping: dict[str, str] = {}
-        for old in sorted(incoming):
-            if old in existing:
-                mapping[old] = f"imp-{account_id}-{len(mapping)}-{old}"[:300]
-        return mapping
+                # Identical battle rows may still be present for this player.
+                exclude = ' AND player_id<>?' if table == 'battle_entries' else ''
+                existing.update(r[0] for r in db.execute(
+                    f'SELECT {column} FROM main.{table} WHERE {column} IN '
+                    '(SELECT key FROM temp.incoming_run_keys)' + exclude,
+                    (account_id,) if exclude else ()))
+        return {old: f"imp-{account_id}-{index}-{old}"[:300]
+                for index, old in enumerate(sorted(existing))}
 
     def _compute_key_map(self, db: sqlite3.Connection, table: str, plan: ImportPlan,
                          account_id: int) -> dict[str, str]:
@@ -725,8 +917,9 @@ class SaveManager:
             if row["run_id"] not in run_ids:
                 raise ValueError("pending_reward_instances.run_id 引用不存在")
         sweep_keys = {r["request_key"] for r in plan.rows["sweep_receipts"]}
+        settlement_ids = run_ids | sweep_keys
         for row in plan.rows["reward_settlement_audit"]:
-            if row["run_id"] not in run_ids | sweep_keys:
+            if row["run_id"] not in settlement_ids:
                 raise ValueError("reward_settlement_audit.run_id 引用不存在")
         observation_ids = {row["id"] for row in plan.rows["fight_drop_observations"]}
         for table in ("fight_drop_items", "fight_drop_claims"):
@@ -743,10 +936,11 @@ class SaveManager:
             for hero in heroes:
                 if not isinstance(hero, dict):
                     continue
-                for equip in hero.get("equips") or []:
-                    if isinstance(equip, dict) and type(equip.get("equip_id")) is int \
-                            and equip["equip_id"] not in equip_ids:
-                        raise ValueError("snapshot.heroes[].equips[].equip_id 引用不存在")
+                for field in ('equips', 'season_equips'):
+                    for equip in hero.get(field) or []:
+                        if isinstance(equip, dict) and type(equip.get("equip_id")) is int \
+                                and equip["equip_id"] not in equip_ids:
+                            raise ValueError(f"snapshot.heroes[].{field}[].equip_id 引用不存在")
 
     def _backup_files(self, player_id: int, account: str) -> list[Path]:
         # Legacy names can collide after sanitizing. Verify the archive owner;
@@ -842,7 +1036,11 @@ class SaveManager:
                 fh.write(current)
                 fh.flush()
                 os.fsync(fh.fileno())
-            self._verify_export(temporary)
+            # Read the durable file back once for small archives. Random seeks
+            # for thousands of ZIP entries otherwise hit the filesystem twice.
+            small = len(current) <= 12 * 1024 * 1024
+            del current
+            self._verify_export(temporary.read_bytes() if small else temporary)
             os.replace(temporary, path)
             if os.name != 'nt':
                 fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
@@ -879,20 +1077,30 @@ class SaveManager:
             return {}
         taken = self._existing_candidates(db, "equipment_instances", "id", {r["id"] for r in rows}) if self.exists("equipment_instances") else set()
         equip_map: dict[int, int] = {}
+        # Historical accomplishments can outlive a dismantled item. Do not
+        # assign its old ID to another item when resolving an ownership clash.
+        reserved = set()
+        if taken:
+            for entry in plan.rows['season_state']:
+                raw = entry.get('state_json')
+                if isinstance(raw, str) and 'equip_' in raw:
+                    state = json.loads(raw)
+                    for field in ('equip_obtained', 'equip_growth'):
+                        if isinstance(state, dict) and isinstance(state.get(field), dict):
+                            reserved.update(state[field])
         next_id = db.execute("SELECT COALESCE(MAX(id),0)+1 FROM equipment_instances").fetchone()[0]
         for row in rows:
             old = row["id"]
             if old not in taken:
                 equip_map[old] = old
             else:
+                while str(next_id) in reserved:
+                    next_id += 1
                 equip_map[old] = next_id
                 next_id += 1
             taken.add(equip_map[old])
-        for row in rows:
-            values = dict(row)
-            values["id"] = equip_map[values["id"]]
-            values["player_id"] = player_id
-            self._insert(db, "equipment_instances", values, plan)
+        self._insert_many(db, "equipment_instances",
+                          (dict(row, id=equip_map[row["id"]], player_id=player_id) for row in rows), plan)
         return equip_map
 
     def _insert_drop_observations(self, db: sqlite3.Connection, player_id: int,
@@ -911,16 +1119,16 @@ class SaveManager:
                 drop_map[old] = next_id
                 next_id += 1
             taken.add(drop_map[old])
-        for row in rows:
-            values = dict(row)
-            values["id"] = drop_map[values["id"]]
-            values["player_id"] = player_id
-            if values.get("uuid") in (uuid_map or {}):
-                values["uuid"] = uuid_map[values["uuid"]]
-            self._insert(db, "fight_drop_observations", values, plan)
+        def prepared():
+            for row in rows:
+                values = dict(row, id=drop_map[row["id"]], player_id=player_id)
+                if values.get("uuid") in (uuid_map or {}):
+                    values["uuid"] = uuid_map[values["uuid"]]
+                yield values
+        self._insert_many(db, "fight_drop_observations", prepared(), plan)
         return drop_map
 
-    def _remap_snapshot(self, snapshot: dict[str, Any], equip_map: dict[int, int]) -> dict[str, Any]:
+    def _remap_snapshot(self, snapshot: dict[str, Any], equip_map: dict[int, int | str]) -> dict[str, Any]:
         if not equip_map:
             return snapshot
         heroes = snapshot.get("heroes")
@@ -928,13 +1136,34 @@ class SaveManager:
             for hero in heroes:
                 if not isinstance(hero, dict):
                     continue
-                equips = hero.get("equips")
-                if isinstance(equips, list):
-                    for equip in equips:
-                        if isinstance(equip, dict) and type(equip.get("equip_id")) is int \
-                                and equip["equip_id"] in equip_map:
-                            equip["equip_id"] = equip_map[equip["equip_id"]]
+                for field in ('equips', 'season_equips'):
+                    equips = hero.get(field)
+                    if isinstance(equips, list):
+                        for equip in equips:
+                            if isinstance(equip, dict) and type(equip.get("equip_id")) is int \
+                                    and equip["equip_id"] in equip_map:
+                                equip["equip_id"] = equip_map[equip["equip_id"]]
         return snapshot
+
+    @staticmethod
+    def _season_equipment(raw, mapping):
+        # Keys here are instance IDs. Hero IDs and artifact rolls must never
+        # be remapped. Retain history for gear that no longer exists.
+        if not mapping or not isinstance(raw, str) or 'equip_' not in raw:
+            return raw
+        state = json.loads(raw)
+        changed = False
+        for field in ('equip_obtained', 'equip_growth'):
+            ledger = state.get(field) if isinstance(state, dict) else None
+            if not isinstance(ledger, dict):
+                continue
+            mapped = {mapping.get(k, k): v for k, v in ledger.items()}
+            if len(mapped) != len(ledger):
+                raise ValueError('season equipment history ID collision')
+            if mapped != ledger:
+                state[field] = mapped
+                changed = True
+        return json.dumps(state, separators=(',', ':'), ensure_ascii=False) if changed else raw
 
     def _insert_rows(self, db: sqlite3.Connection, table: str, player_id: int,
                      rows: list[dict[str, Any]], equip_map: dict[int, int],
@@ -944,11 +1173,15 @@ class SaveManager:
                      boss_map: dict[str, str] | None = None) -> None:
         uuid_map = uuid_map or {}
         key_maps = key_maps or {}
+        if table == 'season_state':
+            gear = {str(k): str(v) for k, v in equip_map.items() if k != v}
         def prepared():
             for row in rows:
                 values = dict(row)
                 if table in BOSS_ID_COLUMNS and values.get("boss_id") in (boss_map or {}):
                     values["boss_id"] = boss_map[values["boss_id"]]
+                if table == 'season_state' and 'state_json' in values:
+                    values['state_json'] = self._season_equipment(values['state_json'], gear)
                 if table == "world_boss_runs" and values.get("finder") == plan.source_player_id:
                     values["finder"] = player_id
                 if "player_id" in self.columns(table):
@@ -1071,14 +1304,12 @@ class SaveManager:
                 raise
             db.execute("COMMIT")
         tables, equip_map = self._normalize_ids(tables)
-        heroes = snapshot.get("heroes")
-        if isinstance(heroes, list):
-            for hero in heroes:
-                if isinstance(hero, dict):
-                    for equip in hero.get("equips") or []:
-                        if isinstance(equip, dict) and type(equip.get("equip_id")) is int \
-                                and equip["equip_id"] in equip_map:
-                            equip["equip_id"] = equip_map[equip["equip_id"]]
+        self._remap_snapshot(snapshot, equip_map)
+        if tables.get('season_state'):
+            index = list(self.columns('season_state')).index('state_json')
+            mapping = {str(k): v for k, v in equip_map.items()}
+            for row in tables['season_state']:
+                row[index] = self._season_equipment(row[index], mapping)
         # login_count/account/created_at/revision are account identity or
         # activity fields (EXCLUDED_FROM_SAVE), never part of the comparison.
         return {"snapshot": snapshot, "tables": tables}

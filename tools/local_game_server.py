@@ -60,10 +60,19 @@ def _online_player_ids(loop: asyncio.AbstractEventLoop, tcp: "X2TCPServer") -> s
     """
     import concurrent.futures
 
-    async def snapshot() -> set[int]:
-        return tcp.authenticated_player_ids()
+    future = concurrent.futures.Future()
 
-    future = asyncio.run_coroutine_threadsafe(snapshot(), loop)
+    def snapshot():
+        # One loop turn, even during a burst of combat requests. A timed-out
+        # check may have been cancelled before the callback reached the loop.
+        if not future.set_running_or_notify_cancel():
+            return
+        try:
+            future.set_result(tcp.authenticated_player_ids())
+        except Exception as exc:
+            future.set_exception(exc)
+
+    loop.call_soon_threadsafe(snapshot)
     try:
         return future.result(timeout=2.0)
     except concurrent.futures.TimeoutError:
@@ -88,7 +97,7 @@ async def loop_health_watch(interval=1):
             logging.getLogger('x2.local').warning('event loop stalled lag=%.3fs memory=%s', lag, memory)
 
 
-async def run(database: Path, seconds: float) -> None:
+async def run(database: Path, seconds: float, *, isolated_save_jobs: bool = True) -> None:
     endpoints = DeploymentEndpoints.from_environment()
     guest_http = f"http://{endpoints.public_host}:{endpoints.http_port}"
     contract = RecoveredBootstrapContract(
@@ -108,7 +117,7 @@ async def run(database: Path, seconds: float) -> None:
     logging.getLogger("x2.local").info("import backup retention removed=%s keep_per_player=1", removed_backups)
     save_api = SaveManagerAPI(save_manager, accounts,
         online_player_ids=lambda: _online_player_ids(main_loop, tcp),
-        isolated_jobs=True)  # No time cooldown; concurrent heavy jobs are still bounded.
+        isolated_jobs=isolated_save_jobs)
     identity = LocalIdentityService(contract, account=os.environ.get("X2_LOCAL_ACCOUNT"),
         password=os.environ.get("X2_LOCAL_PASSWORD"), accounts=accounts, players=store,
         chat_entry=f"{endpoints.public_host}:{endpoints.chat_port}",
@@ -172,7 +181,8 @@ async def run(database: Path, seconds: float) -> None:
     tcp = X2TCPServer(Settings(tcp_host=endpoints.bind_host, tcp_port=endpoints.game_port, read_timeout=120),
         Dispatcher({**star_chart.handlers(), **lobby.handlers(), **college_flows.handlers(), **TutorialService(store).handlers(), **BirthdayService(store).handlers(), **economy.handlers(), **divination.handlers(), **shop.handlers(), **gift_packages.handlers(), **collection.handlers(), **favor.handlers(), **date.handlers(), **appearance.handlers(), **appearance_shop.handlers(), **mail.handlers(), **terminal.handlers(), **equipment.handlers(), **equip_plans.handlers(), **wish.handlers(), **ProgressionService(store, economy, appearance).handlers(), **BattleService(store, economy).handlers(), **BattleShopService(store, economy).handlers(), "C2L_HeroAll": HeroService(store, economy).query_all,
                     **activity_runtime.handlers(), **social.handlers(), "C2L_Login": login.login, "C2L_ReConnect": login.reconnect,
-                    "C2L_ServerTableConfig": login.server_config}, wait_for_database=store.wait_for_import))
+                    "C2L_ServerTableConfig": login.server_config}, wait_for_database=store.wait_for_import,
+                   refresh_response=date.refresh_after_update))
     chat = X2TCPServer(Settings(tcp_host=endpoints.bind_host, tcp_port=endpoints.chat_port, read_timeout=120),
                        Dispatcher(SilentChatService().handlers()))
     mail_task = None

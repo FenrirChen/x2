@@ -21,7 +21,7 @@ import time
 from collections.abc import Callable
 from urllib.parse import parse_qs
 
-from ..player.save_manager import MAX_UPLOAD_BYTES, SaveManager, SaveBoundaryError, AccountOnlineError
+from ..player.save_manager import MAX_UPLOAD_BYTES, SaveManager, SaveBoundaryError, AccountOnlineError, SaveBusyError
 
 from ..player.save_limits import SaveCooldownError
 from ..player.save_jobs import SaveJobError
@@ -51,6 +51,13 @@ class SaveManagerAPI:
         from ..player.save_jobs import SaveJobRunner
         self.runner = SaveJobRunner(save_manager.store, save_manager.backup_root) if isolated_jobs else None
 
+        if self.runner and self._import_enabled():
+            self.runner.prepare_import()
+
+    @staticmethod
+    def _import_enabled():
+        return os.environ.get('X2_SAVE_IMPORT_ENABLED', '0').strip().lower() in ('1', 'true', 'yes', 'on')
+
     def close(self):
         self._closed.set()
         if self.runner:
@@ -67,7 +74,7 @@ class SaveManagerAPI:
         """Return (status, content_type, payload) for a /save-manager/ route."""
         if self._closed.is_set():
             return self._json(503, {'error': 'server_stopping'})
-        if path == ROUTE_PREFIX + 'import' and os.environ.get('X2_SAVE_IMPORT_ENABLED', '0').strip().lower() not in ('1', 'true', 'yes', 'on'):
+        if path == ROUTE_PREFIX + 'import' and not self._import_enabled():
             return self._json(503, {'error': 'save_import_disabled', 'message': '存档导入暂时关闭，存档导出仍可正常使用。'})
         job = path.rsplit('/', 1)[-1] in ('export', 'import')
         if job and not self._jobs.acquire(blocking=False):
@@ -92,6 +99,8 @@ class SaveManagerAPI:
         except SaveBoundaryError:
             LOGGER.exception("save-manager export boundary incomplete")
             return self._json(503, {"error": "save_schema_incomplete"})
+        except SaveBusyError:
+            return self._json(503, {'error': 'save_database_busy', 'message': '游戏数据库繁忙，请稍后重试导入。'})
         except SaveJobError:
             LOGGER.exception('save-manager isolated job failed')
             return self._json(503, {'error': 'save_operation_failed'})

@@ -316,13 +316,13 @@ def test_fixed_approved_order_repeats_with_stable_state_keys(activity):
     expected = ['阏逢敛遗','伪生樱之岛','日月盈仄','冬至万物',
                 '全景裂隙','珠雀绮馔','斟鄩之邑','秘宝之海']
     state_slots = [0,1,7,5,4,6,2,3]
-    for index in range(21):
+    for index in range(18):
         period=rotation.at(rotation.bounds(index)[0])
         assert period.theme['title'] == expected[index % 8]
         assert period.index == (1_000_000 if index else 0) + index//8*8 + state_slots[index % 8]
 
 
-@pytest.mark.parametrize('calendar_index',range(14))
+@pytest.mark.parametrize('calendar_index',range(36))
 def test_reordered_run_resolves_original_period_across_each_boundary(activity,calendar_index):
     _, _, service, now = activity
     rotation=service.rotation

@@ -31,21 +31,29 @@ class WorkerStore:
             answer = json.loads(sys.stdin.readline())
             if not answer.get('allow'):
                 raise AccountOnlineError('account became online before import')
-            # If the supervising server disappears, stop the writer too. Use
-            # os.read rather than buffered stdin in a daemon (safe shutdown).
-            def watch_parent():
-                os.read(sys.stdin.fileno(), 1)
-                os._exit(70)
-            threading.Thread(target=watch_parent, name='save-parent-watch', daemon=True).start()
             yield
         finally:
             emit({'event': 'write_end'})
+
+    def writer_acquired(self):
+        # Only now are there no further permission messages to read.
+        # If the supervising server disappears, stop the writer too. Use
+        # os.read rather than buffered stdin in a daemon (safe shutdown).
+        def watch_parent():
+            os.read(sys.stdin.fileno(), 1)
+            os._exit(70)
+        threading.Thread(target=watch_parent, name='save-parent-watch', daemon=True).start()
 
 
 def main():
     logging.basicConfig(level=logging.INFO, stream=sys.stderr,
                         format='%(asctime)s %(levelname)s %(name)s %(message)s')
-    request = json.loads(sys.stdin.readline())
+    # Import the backup/retention dependencies while the worker is idle.
+    from . import diagnostic_retention, system_mail  # noqa: F401
+    line = sys.stdin.readline()
+    if not line:  # Unused standby during server shutdown.
+        return
+    request = json.loads(line)
     manager = SaveManager(WorkerStore(request['database']), Path(request['backup_root']))
     try:
         if request['operation'] == 'export':

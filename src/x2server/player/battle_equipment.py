@@ -43,7 +43,7 @@ def battle_equipment(store, player_id, hero):
         encoded.append(HERO_EQUIP.encode({'id': row['id'], 'typeId': row['type_id'],
             'level': row['level'], 'exp': row['exp'], 'star': row['star'], 'status': 1,
             'param': EQUIP_PARAM.encode(json.loads(row['param'])), 'lockState': row['locked'],
-            'timeSec': 0, 'seasonId': 0}))
+            'timeSec': 0, 'seasonId': 74007 if 'season_instance' in entry else 0}))
     effects = []
     for suit_id, count in sorted(counts.items()):
         if count < 2:

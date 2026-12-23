@@ -1,4 +1,4 @@
-"""Official five-slot erosion: paid preview, explicit save/delete, season scope."""
+"""Official five-slot erosion: paid preview, explicit save/delete, saved slots carry across seasons."""
 from collections import Counter
 from importlib.resources import files
 import json
@@ -31,7 +31,39 @@ class SeasonArtifact:
             return {}
         row = self.store.db.execute('SELECT state_json FROM season_state WHERE player_id=? AND instance_id=?',
                                     (player, self.s.instance)).fetchone()
-        record = json.loads(row[0]).get('artifact_erosion', {}).get(str(hero['id']), {}) if row else {}
+        state = json.loads(row[0]) if row else {}
+        # Hero packets and combat can be requested before the season page.
+        # Keep those reads side-effect free. _state persists the same merge.
+        if not state.get('erosion_inherited'):
+            self.inherit(player, state)
+        record = state.get('artifact_erosion', {}).get(str(hero['id']), {})
+        return self._clean(hero, record)
+
+    def inherit(self, player, state):
+        """Fill missing confirmed slots newest first, including skipped seasons."""
+        from .season_schedule import current_season
+        period = current_season(self.e.clock())
+        if not period or not period['implemented'] or state.get('erosion_inherited'):
+            return
+        state['erosion_inherited'] = True
+        heroes = {str(h['id']): h for h in self.store.get(player)['snapshot'].get('heroes', [])
+                  if h.get('god_equip')}
+        for past in self.s.previous_states(player, period):
+            records = past.get('artifact_erosion') if isinstance(past, dict) else None
+            if not isinstance(records, dict):
+                continue
+            for key, hero in heroes.items():
+                saved = self._clean(hero, records.get(key)).get('saved')
+                if not saved:
+                    continue
+                artifact = hero['god_equip']['id']
+                current = state.setdefault('artifact_erosion', {}).setdefault(
+                    key, {'artifact_id': artifact, 'saved': {}, 'pending': {}})
+                if current.get('artifact_id') == artifact:
+                    for slot, prop in saved.items():
+                        current.setdefault('saved', {}).setdefault(slot, prop)
+
+    def _clean(self, hero, record):
         if not isinstance(record, dict) or record.get('artifact_id') != hero['god_equip']['id']:
             return {}
         cleaned = {'artifact_id': record['artifact_id']}

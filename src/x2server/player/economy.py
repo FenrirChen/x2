@@ -1361,10 +1361,19 @@ class EconomyService:
                 or run is None or run["player_id"] != player_id or run["section_id"] != section
                 or run["settled"]):
             raise UnresolvedEconomy("unclassified, mismatched or settled run")
+        if section_type == 20 and self.season.is_challenge(section):
+            # Ultimate Dream has no permanent loot, including echoed maze pickups.
+            self.store.db.execute("UPDATE economy_runs SET settled=1 WHERE uuid=?", (run_uuid,))
+            return self.reward_bytes({}), []
         activity = getattr(self, 'activity', None)
         activity_period = activity.rotation.run_period(player_id, run_uuid) if activity else None
         gameplay_rewards = (activity.gameplay_rewards(player_id, activity_period, section, extra_data)
                             if activity_period and section_type == 16 else {})
+        if activity_period and activity_period.theme['group'] == 95:
+            # SectionTable.DroopLimit permits letters and bells only in 碎骸秘地.
+            # 净幡 comes exclusively from clear gift 776833, not a pickup echo.
+            fixed_only = {1290235} if section == 2161331 else {1104027, 1290234, 1290235}
+            outside_items = [raw for raw in outside_items if OUTSIDE_ITEM.decode(raw).get('id') not in fixed_only]
         if activity_period and section_type == 16:
             # Exchange outputs come only from the currency report, not a second
             # client-supplied outsideItems claim for the same packet.
@@ -1519,6 +1528,8 @@ class EconomyService:
                 equip_ordinal += spec["quantity"]
                 for instance in instances:
                     wire = {k: v for k, v in instance.items() if k != "marker"}
+                    if section_type == 20 and self.season.ACTIVITY == 74007:
+                        wire["seasonId"] = self.season.ACTIVITY
                     reward_equips.append(HERO_EQUIP.encode(
                         {**wire, "param": EQUIP_PARAM.encode(instance["param"])}))
                     sources["EQUIP_INSTANCE"].append(

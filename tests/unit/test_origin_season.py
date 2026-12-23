@@ -11,7 +11,8 @@ def env(tmp_path, monkeypatch):
     p = store.login('season-test', 1, 0)
     store.save_snapshot(1, dict(p['snapshot'], level=60, gold=100000, crystal=100000, mobility={'power': 149},
         heroes=[{'id': 1003, 'state': 2, 'level': 1, 'star': 1}]), p['revision'])
-    economy = EconomyService(store)
+    from x2server.player.season_schedule import ANCHOR
+    economy = EconomyService(store, clock=lambda: ANCHOR + 12 * 3600)
     yield store, economy, economy.season
     store.close()
 

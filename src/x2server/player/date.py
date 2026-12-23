@@ -62,6 +62,7 @@ Two deliberate choices, both visible to the player:
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 
 from x2server.messages.date import (
     DATE_SCHEMAS,
@@ -283,6 +284,26 @@ class DateService:
         if not self._owns(player_id, hero_id) or not date_rows(hero_id):
             return OutboundMessage("L2C_QueryHeroDate", {"code": 13, "heroId": hero_id})
         level, _exp = hero_level(self.store, player_id, hero_id)
+        return self._date_snapshot(context.session, hero_id, level)
+
+    def refresh_after_update(self, context, response):
+        # Favor can change via gifts, breakthrough with banked XP, or settlement.
+        # Only refresh the single hero actually queried by this connection.
+        watch = context.session.date_watch
+        if not watch or watch[0] != context.session.player_id:
+            return response
+        if not any(msg.message_name == "L2C_HeroUpdate"
+                   for msg in (response, *response.before_response, *response.pushes)):
+            return response
+        player_id, hero_id, threshold = watch
+        level, _ = hero_level(self.store, player_id, hero_id)
+        if level < threshold:
+            return response
+        update = self._date_snapshot(context.session, hero_id, level)
+        return replace(response, pushes=(*response.pushes, update))
+
+    def _date_snapshot(self, session, hero_id, level):
+        player_id = session.player_id
         values = option_values(self.store, player_id, hero_id)
         dates = []
         for row in date_rows(hero_id):
@@ -295,6 +316,9 @@ class DateService:
             }))
         journal = hero_journal_ids(hero_id, level, completed_dates(self.store, player_id, hero_id))
         skin = 1 if is_married(self.store, player_id, hero_id) else 0
+        next_level = min((int(r["level"]) for r in date_rows(hero_id)
+                          if int(r["level"]) > level), default=None)
+        session.date_watch = (player_id, hero_id, next_level) if next_level else None
         LOGGER.info("hero date served player=%s hero=%s level=%s dates=%s skin=%s",
                     player_id, hero_id, level, [int(row["id"]) for row in date_rows(hero_id)], skin)
         return OutboundMessage("L2C_QueryHeroDate", {
@@ -483,9 +507,20 @@ class DateService:
         LOGGER.info("contract opened player=%s hero=%s level=%s exp=%s chips=%s reward=%s",
                     player_id, hero_id, level, exp, chips, rewards)
         from .hero import encode_hero_data
+        reward_data = self.economy.reward_bytes(rewards)
+        if appearance:
+            # FavorDateTab.OnHandleMarryResult requires transformHero[0] before
+            # refreshing the puzzle. ShowGetSkin expects an appearance item ID
+            # and a ticket flag here, not the god ID or the matching portrait.
+            from x2server.messages.economy import REWARD
+            from .wish import WishService
+            view = REWARD.decode(reward_data)
+            view["transformHero"] = [WishService.TRANSFORM_HERO.encode({
+                "heroId": appearance, "transform": False})]
+            reward_data = REWARD.encode(view)
         return OutboundMessage("L2C_OpenContract", {
             "code": 10,
             "heroId": hero_id,
-            "rewardData": self.economy.reward_bytes(rewards),
+            "rewardData": reward_data,
         }, pushes=(OutboundMessage("L2C_HeroUpdate", {"code": 10, "heros": [encode_hero_data(
             target, season=self.economy.season, player_id=player_id)]}), *self._push(player_id)))

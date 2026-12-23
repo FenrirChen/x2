@@ -2,6 +2,7 @@
 from contextlib import ExitStack
 from dataclasses import asdict
 import json
+import logging
 import os
 from pathlib import Path
 import subprocess
@@ -9,7 +10,7 @@ import sys
 import tempfile
 import threading
 
-from .save_manager import AccountOnlineError, SaveBoundaryError
+from .save_manager import AccountOnlineError, SaveBoundaryError, SaveBusyError
 from .save_limits import SaveCooldownError
 
 
@@ -24,6 +25,7 @@ class SaveJobRunner:
         self._closing = False
         self._running = 0
         self._processes = set()
+        self._standby = None
 
     def run(self, *args, **kwargs):
         with self._condition:
@@ -37,11 +39,43 @@ class SaveJobRunner:
                 self._running -= 1
                 self._condition.notify_all()
 
+    @staticmethod
+    def _launch():
+        options = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
+        env = dict(os.environ)
+        # Use the exact package running the server, including source checkouts.
+        package_root = str(Path(__file__).resolve().parents[2])
+        env['PYTHONPATH'] = os.pathsep.join(filter(None, (package_root, str(Path(sys.prefix) / 'Lib' / 'site-packages') if os.name == 'nt' else '', env.get('PYTHONPATH', ''))))
+        env['PYTHONIOENCODING'] = 'utf-8'
+        return subprocess.Popen([getattr(sys, '_base_executable', sys.executable) if os.name == 'nt' else sys.executable, '-B', '-m', 'x2server.player.save_worker'],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                    text=True, encoding='utf-8', env=env, **options)
+
+    def prepare_import(self):
+        """Keep one fresh interpreter waiting on stdin, without opening a DB.
+        Each job still owns a separate process which exits after its one request.
+        """
+        with self._condition:
+            if not self._closing and self._standby is None:
+                try:
+                    self._standby = self._launch()
+                except OSError:
+                    logging.getLogger('x2.save_jobs').warning('save worker prelaunch failed', exc_info=True)
+
     def close(self):
         # Called off the game loop: pending online checks can still complete.
         # Never close SQLite/guards while an HTTP job still owns its barrier.
         with self._condition:
             self._closing = True
+            if self._standby is not None:
+                idle, self._standby = self._standby, None
+                idle.stdin.close()
+                try:
+                    idle.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    idle.kill()
+                    idle.wait()
+                idle.stdout.close()
             for proc in tuple(self._processes):
                 if proc.poll() is None:
                     try:
@@ -61,18 +95,18 @@ class SaveJobRunner:
                        'actor': actor, 'limits': asdict(limits) if limits else None}
             if data is not None:
                 (root / 'input.x2save').write_bytes(data)
-            options = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
-            env = dict(os.environ)
-            # Use the exact package running the server, including source checkouts.
-            package_root = str(Path(__file__).resolve().parents[2])
-            env['PYTHONPATH'] = os.pathsep.join(filter(None, (package_root, str(Path(sys.prefix) / 'Lib' / 'site-packages') if os.name == 'nt' else '', env.get('PYTHONPATH', ''))))
-            env['PYTHONIOENCODING'] = 'utf-8'
             with self._condition:
                 if self._closing:
                     raise SaveJobError('save worker service is stopping')
-                proc = subprocess.Popen([getattr(sys, '_base_executable', sys.executable) if os.name == 'nt' else sys.executable, '-B', '-m', 'x2server.player.save_worker'],
-                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        text=True, encoding='utf-8', env=env, **options)
+                replenish = operation == 'import' and self._standby is not None
+                if replenish:
+                    proc, self._standby = self._standby, None
+                    if proc.poll() is not None:
+                        proc.stdin.close()
+                        proc.stdout.close()
+                        proc = self._launch()
+                else:
+                    proc = self._launch()
                 self._processes.add(proc)
             expired = threading.Event()
             def timeout():
@@ -89,6 +123,10 @@ class SaveJobRunner:
             with ExitStack() as barrier:
                 try:
                     proc.stdin.write(json.dumps(request) + '\n'); proc.stdin.flush()
+                    # Let the ready worker start consuming the file before
+                    # paying the OS cost of starting the next interpreter.
+                    if replenish:
+                        self.prepare_import()
                     active = False
                     result = None
                     for line in proc.stdout:
@@ -109,7 +147,7 @@ class SaveJobRunner:
                         elif event == 'error':
                             if message['type'] == 'SaveCooldownError':
                                 raise SaveCooldownError(message['retry_after'])
-                            errors = {'ValueError': ValueError, 'AccountOnlineError': AccountOnlineError,
+                            errors = {'SaveBusyError': SaveBusyError, 'ValueError': ValueError, 'AccountOnlineError': AccountOnlineError,
                                       'SaveBoundaryError': SaveBoundaryError, 'KeyError': KeyError,
                                       'OSError': OSError, 'PermissionError': PermissionError}
                             raise errors.get(message['type'], SaveJobError)(message['message'])

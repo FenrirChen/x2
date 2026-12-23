@@ -113,13 +113,14 @@ def test_purchase_details_use_exact_wire_contract(activity, shop_id):
         assert values['price'] == offer['price'] and values['currencyType'] == offer['currencyType']
 
 
-@pytest.mark.parametrize('shop_id', [860, 861, 862, 871, 872, 873, 874, 876, 877, 878, 879, 887, 888, 889, 890])
+@pytest.mark.parametrize('shop_id', [860, 861, 862, 863, 864, 865, 866, 871, 872, 873, 874, 876, 877, 878, 879, 887, 888, 889, 890])
 def test_every_supplied_offer_delivers_and_period_stock_resets(activity, shop_id):
     store, economy, service, now = activity
     exchange = ActivityExchange(service)
     shop = exchange.shops[shop_id]
     index = next(i for i, t in enumerate(service.rotation.themes) if t['group'] == shop['group'])
-    now[0] = activity_start(index)
+    weeks = [i for i in range(36) if service.rotation.theme_slot(i) == index]
+    now[0] = service.rotation.bounds(weeks[0])[0]
     period = service.period(1)
     open_shop(service, economy, shop, period)
     assert exchange.listing(1, shop_id)['code'] == 10
@@ -143,7 +144,7 @@ def test_every_supplied_offer_delivers_and_period_stock_resets(activity, shop_id
             continue
         with pytest.raises(UnresolvedEconomy, match='stock exhausted'):
             exchange.buy(1, shop_id, gid, offer['canBuyTimes'], f'over:{gid}')
-    now[0] = next_activity_cycle(now[0])
+    now[0] = service.rotation.bounds(weeks[1])[0]
     assert all(exchange.count(1, service.period(1), g['goodsId']) == 0 for g in shop['goods'])
 
 
@@ -304,7 +305,8 @@ def test_sakura_clue_shops_unlock_in_every_sakura_period(activity):
 def test_all_activity_prices_halved_once_with_floor(activity):
     _, _, service, _ = activity
     original = json.loads(files('x2server').joinpath('data/activity_exchange_catalog.json').read_text(encoding='utf8'))
-    raw = {g['goodsId']: g for shop in original['shops'] for g in shop['goods']}
+    extra = json.loads(files('x2server').joinpath('data/sakura_end.json').read_text(encoding='utf8'))
+    raw = {g['goodsId']: g for shop in original['shops'] + extra['shops'] for g in shop['goods']}
     for exchange in (ActivityExchange(service), ActivityExchange(service)):
         for gid, (_, offer) in exchange.goods.items():
             assert offer['price'] == raw[gid]['price'] // 2

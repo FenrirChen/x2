@@ -86,4 +86,5 @@ Write-Host "certificate fingerprint matches RELEASE_SIGNING_IDENTITY.md: OK" -Fo
 $size = (Get-Item $OutputApk).Length
 Write-Host "signed APK size  : $size bytes"
 if ($size -ge 4294967295) { Fail "signed APK reaches the ZIP32 boundary" }
+& (Join-Path $ScriptDir 'remove_build_intermediates.ps1') -InputApk $InputApk -OutputApk $OutputApk
 Write-Host "release signing COMPLETE" -ForegroundColor Green

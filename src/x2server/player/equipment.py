@@ -5,6 +5,7 @@ import sqlite3
 import logging
 import random
 import secrets
+from importlib.resources import files
 from pathlib import Path
 
 from x2server.messages.equipment import EQUIP_PARAM, HERO_EQUIP, EQUIPMENT_SCHEMAS
@@ -26,10 +27,14 @@ class EquipmentService:
         self.parts = {int(type_id): row["part"]
                       for type_id, row in tables["equib_base"].items()}
         self.main_growth = tables["equib_attrib"]
-        increments = Path(__file__).resolve().parents[3] / "analysis/progression/equipment_strengthen_catalog.json"
+        increments = files("x2server").joinpath("data", "offline_catalogs", "equipment_strengthen_catalog.json")
+        if not increments.is_file():
+            increments = Path(__file__).resolve().parents[3] / "analysis/progression/equipment_strengthen_catalog.json"
         self.increments = {(r["quality"], r["attribute"]): r["value_range"]
                            for r in json.loads(increments.read_text(encoding="utf-8"))["rows"]}
-        progression = Path(__file__).resolve().parents[3] / "analysis/progression/equipment_progression.json"
+        progression = files("x2server").joinpath("data", "offline_catalogs", "equipment_progression.json")
+        if not progression.is_file():
+            progression = Path(__file__).resolve().parents[3] / "analysis/progression/equipment_progression.json"
         self.exp_costs = {r["level"]: r for r in json.loads(progression.read_text(encoding="utf-8"))["level_rows"]}
         self.reclaim_stages = {r["Stage"]: r for r in json.loads(progression.read_text(encoding="utf-8"))["stage_rows"]}
         with store.db:
@@ -48,16 +53,27 @@ class EquipmentService:
                 star INTEGER NOT NULL, main_type INTEGER NOT NULL,
                 growth_value INTEGER NOT NULL)""")
 
+    def trial_ids(self, player_id):
+        return self.economy.season.trial_equipment(player_id) if self.economy else set()
+
+    @staticmethod
+    def worn_ids(snapshot, trial_ids):
+        heroes = snapshot.get("heroes", [])
+        normal = {e["equip_id"] for h in heroes for e in h.get("equips", [])}
+        seasonal = {e["equip_id"] for h in heroes for e in h.get("season_equips", [])}
+        return normal | (seasonal & trial_ids)
+
     def values(self, player_id):
         instances = []
         snapshot = self.store.get(player_id)["snapshot"]
-        worn = {e["equip_id"] for hero in snapshot.get("heroes", []) for e in hero.get("equips", [])}
+        trial_ids = self.trial_ids(player_id)
+        worn = self.worn_ids(snapshot, trial_ids)
         for row in self.store.db.execute("SELECT id,type_id,level,exp,star,param,locked FROM equipment_instances "
                                          "WHERE player_id=? ORDER BY id", (player_id,)):
             instances.append(HERO_EQUIP.encode({"id": row[0], "typeId": row[1],
                 "level": row[2], "exp": row[3], "star": row[4], "status": int(row[0] in worn),
                 "param": EQUIP_PARAM.encode(json.loads(row[5])), "lockState": row[6],
-                "timeSec": 0, "seasonId": 0}))
+                "timeSec": 0, "seasonId": 74007 if row[0] in trial_ids else 0}))
         return {"equip": instances}
 
     async def query_all(self, context, packet):
@@ -150,7 +166,8 @@ class EquipmentService:
         if not ids or len(ids) > 200 or len(ids) != len(set(ids)) or self.economy is None:
             return reject
         snapshot = self.store.get(player_id)["snapshot"]
-        worn = {e["equip_id"] for hero in snapshot.get("heroes", []) for e in hero.get("equips", [])}
+        trial_ids = self.trial_ids(player_id)
+        worn = self.worn_ids(snapshot, trial_ids)
         if any(equip_id in worn for equip_id in ids):
             return reject
         try:
@@ -261,11 +278,8 @@ class EquipmentService:
         req = EQUIPMENT_SCHEMAS[name].decode(packet.body)
         response = name.replace("C2L_", "L2C_", 1)
         values = {"code": 13, **{k: v for k, v in req.items() if k in ("equipID", "heroID", "posIdx")}}
-        # USER_DECISION: unload clears both normal and season slots, including
-        # the season-page request (2). Season acquisition/equipping is not yet
-        # implemented; do not interpret a season equip as a normal equip.
-        allowed = (1,) if name == "C2L_DoEquip" else (1, 2)
-        if req.get("optType") not in allowed:
+        # Unloading retains the existing policy of clearing both sets of slots.
+        if req.get("optType") not in (1, 2):
             return OutboundMessage(response, values)
         player = self.store.get(player_id)
         snapshot = player["snapshot"]
@@ -278,10 +292,17 @@ class EquipmentService:
             part = self.parts.get(row[0]) - 1 if row and row[0] in self.parts else None
             if part is None:
                 return OutboundMessage(response, values)
+            seasonal = req["optType"] == 2
+            if seasonal and req["equipID"] not in self.trial_ids(player_id):
+                return OutboundMessage(response, values)
+            field = "season_equips" if seasonal else "equips"
             for other in snapshot["heroes"]:
-                other["equips"] = [e for e in other.get("equips", []) if e["equip_id"] != req["equipID"]]
-            hero["equips"] = [e for e in hero.get("equips", []) if e["position"] != part]
-            hero["equips"].append({"position": part, "equip_id": req["equipID"]})
+                other[field] = [e for e in other.get(field, []) if e["equip_id"] != req["equipID"]]
+            hero[field] = [e for e in hero.get(field, []) if e["position"] != part]
+            entry = {"position": part, "equip_id": req["equipID"]}
+            if seasonal:
+                entry["season_instance"] = self.economy.season.instance
+            hero[field].append(entry)
         else:
             slot = req.get("posIdx")
             # BagModule.UnloadAllEquip sends -1; 0..5 address one slot.

@@ -185,8 +185,24 @@ def test_every_catalogued_main_section_has_an_entry_response(env):
     assert len(economy.sections) == 78
 
 
-def test_each_static_section_type_enters_and_settles_without_invented_reward(env):
-    store, economy, ctx = env
+@pytest.fixture
+def active_season_env(env, monkeypatch):
+    """Give the static catalog tests an open season, unlocked floors and tickets."""
+    from x2server.player.season_schedule import ANCHOR
+    store, _, ctx = env
+    monkeypatch.setenv("X2_ORIGIN_SEASON_ENABLED", "1")
+    economy = EconomyService(store, clock=lambda: ANCHOR + 86400)
+    season = economy.season
+    with economy.transaction():
+        state = season.state(1)
+        state["unlocked_layer"] = max(row["Level"] for row in season.configs.values())
+        season.write(1, state)
+        economy._grant(1, "fixture:season-ticket", {1202901: 10})
+    return store, economy, ctx
+
+
+def test_each_static_section_type_enters_and_settles_without_invented_reward(active_season_env):
+    store, economy, ctx = active_season_env
     service = BattleService(store, economy)
     player = store.get(1)
     snapshot = player["snapshot"]
@@ -229,8 +245,8 @@ def test_each_static_section_type_enters_and_settles_without_invented_reward(env
         assert asyncio.run(service.checkout(ctx, done)).values == settled.values
 
 
-def test_all_extracted_sections_resolve_with_satisfied_static_prerequisites(env):
-    store, economy, _ = env
+def test_all_extracted_sections_resolve_with_satisfied_static_prerequisites(active_season_env):
+    store, economy, _ = active_season_env
     service = BattleService(store, economy)
     player = store.get(1)
     snapshot = player["snapshot"]
@@ -246,13 +262,15 @@ def test_all_extracted_sections_resolve_with_satisfied_static_prerequisites(env)
             store.db.execute("INSERT OR IGNORE INTO economy_clears VALUES (?,?,?)",
                              (1, section, "daily-prerequisite"))
     for section, row in service.catalog.sections.items():
-        if row["Type"] == 6 and admit_fixture(economy, section) is None:
+        unavailable_boss = row["Type"] == 6 and admit_fixture(economy, section) is None
+        other_season = row["Type"] == 20 and section not in economy.season.section_configs
+        if unavailable_boss or other_season:
             from x2server.player.battle_entry import EntryDenied
             with pytest.raises(EntryDenied):
                 service.catalog.resolve(player_id=1, request={"missionId":section,
                     "chapter":row["ChapterID"],"sceneId":row["Maps"][0]},
                     snapshot=snapshot,selected_ids=[1003],store=store,economy=economy)
-            continue  # Unreleased Boss stages have no WorldBossInfo entry.
+            continue  # Unreleased bosses and stages belonging to another season are closed.
         for expert_mode in (False, True):
             resolved = service.catalog.resolve(player_id=1, request={"missionId": section,
                 "chapter": row["ChapterID"], "sceneId": row["Maps"][0],
@@ -277,8 +295,10 @@ def test_challenge_settlement_uses_only_static_gift_items_and_records_unpayable(
         name="C2L_CheckoutMainMissionSign")
     result = asyncio.run(service.checkout(ctx, done))
     assert result.values["result"] == 10
+    chest = economy.section_rewards.get(2110251)["special_reward_fields"]["ChestReward"]
+    assert chest == 1203511
     assert rewards(result.values["rewardData"]) == {
-        1237901: 900, 1237902: 30, 1237907: 300, 1237908: 30, 1237914: 1}
+        1237901: 900, 1237902: 30, 1237907: 300, 1237908: 30, 1237914: 1, chest: 1}
     assert store.db.execute("SELECT quantity FROM inventory WHERE player_id=1 AND item_id=1237914").fetchone()[0] == 1
     assert asyncio.run(service.checkout(ctx, done)).values == result.values
     challenge_progress = [MISSION_TYPE.decode(raw) for raw in economy.mission_values(1)["OtherChapter"]]

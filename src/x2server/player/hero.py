@@ -56,7 +56,9 @@ def encode_hero_data(hero: dict, *, season=None, player_id=None) -> bytes:
         "equips": [INT_PAIR.encode({"Key": e["position"], "Value": e["equip_id"]})
                    for e in hero.get("equips", [])],
         "seasonEquips": [INT_PAIR.encode({"Key": e["position"], "Value": e["equip_id"]})
-                         for e in hero.get("season_equips", [])],
+                         for e in hero.get("season_equips", [])
+                         if "season_instance" not in e or (season is not None and
+                             e["season_instance"] == season.instance and season.active(player_id))],
         "heroSkills": [HERO_SKILL.encode(s) for s in hero_skills(hero)],
         "fetters": fetters, "archives": archives})
 

@@ -265,6 +265,15 @@ class ActivityRuntime:
         if op == 'ActivityMissionSelBranch':
             aid, branch = req.get('activityId', 0), req.get('branch', 0)
             _, row = self.a.require(player, aid)
+            if period.theme['group'] == 95:
+                if aid != 70053 or branch not in (1, 2):
+                    raise UnresolvedEconomy('invalid Sakura End branch')
+                # The client sends 1 on initial query. The story can select
+                # either route until the first route has actually started.
+                selected = self.r.get(player, period, 'branch', aid, 1)
+                if branch != selected and any(self.r.get(player, period, 'clear', sid, 0)
+                                              for sid in (2161303, 2161306)):
+                    raise UnresolvedEconomy('Sakura End branch already started')
             if not 1 <= branch <= len(row.get('ActivityParam1', [])):
                 raise UnresolvedEconomy('invalid branch')
             self.r.put(player, period, 'branch', aid, branch)

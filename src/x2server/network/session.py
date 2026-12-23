@@ -14,6 +14,8 @@ class SessionState:
     session_id: str = ""
     last_request_id: int = 0
     player_id: int | None = None
+    # The client retains one HeroDate per connection (player, hero, next unlock).
+    date_watch: tuple[int, int, int] | None = None
 
     def record_request(self, request_id: int, session_id: str) -> None:
         """Record envelope correlation state without authenticating a player."""

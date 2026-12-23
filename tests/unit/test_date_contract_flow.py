@@ -50,6 +50,67 @@ def test_query_refuses_unowned_hero_and_initializes_locked_chip_list(env):
         assert all(KEY_VALUE.decode(p)['Value'] == 1 for p in row['option'])
 
 
+def test_cached_dates_refresh_on_gifts_without_requery(env):
+    from x2server.network.dispatcher import Dispatcher
+    store, economy, ctx = env
+    date = DateService(store, economy)
+    favor = date.favor
+    dispatcher = Dispatcher({**date.handlers(), **favor.handlers()},
+                            refresh_response=date.refresh_after_update)
+
+    def send(name, **values):
+        req = packet(dict(heroId=1003, **values), name="C2L_" + name)
+        return asyncio.run(dispatcher.dispatch(ctx, req)).response
+
+    def statuses(msg):
+        return [NPC_DATE.decode(row)["status"] for row in msg.values["date"]]
+
+    with economy.transaction():
+        snapshot = store.get(1)["snapshot"]
+        hero = snapshot["heroes"][0]
+        hero.update(favor={"level": 11, "exp": favor.levels[12]["Exp"] - 1}, favor_breaks=[4, 9])
+        economy.save_snapshot(1, snapshot)
+        store.db.execute("INSERT INTO inventory VALUES (1,1204000,999)")
+    assert statuses(send("QueryHeroDate")) == [2, 2]
+    first = send("AddFavor", opt=2, optionId=1204000, num=1)
+    assert first.pushes[-1].message_name == "L2C_QueryHeroDate"
+    assert statuses(first.pushes[-1]) == [3, 2]
+    assert not any(m.message_name == "L2C_QueryHeroDate" for m in
+                   send("AddFavor", opt=2, optionId=1204000, num=1).pushes)
+    row = date_rows(1003)[0]
+    chip = row["chips"][0]
+    assert send("UnLockDateOption", dateId=row["id"], optionId=chip).values["code"] == 10
+    last = send("AddFavor", opt=2, optionId=1204000, num=997)
+    assert statuses(last.pushes[-1]) == [3, 3]
+    assert ctx.session.date_watch is None
+    assert last.pushes[-1].values == send("QueryHeroDate").values
+    assert any(KEY_VALUE.decode(pair) == {"Key": chip, "Value": 1}
+               for pair in NPC_DATE.decode(last.pushes[-1].values["date"][0])["option"])
+
+
+def test_break_with_banked_experience_unlocks_both_dates_in_one_push(env):
+    from x2server.network.dispatcher import Dispatcher
+    store, economy, ctx = env
+    date = DateService(store, economy)
+    favor = date.favor
+    with economy.transaction():
+        snapshot = store.get(1)["snapshot"]
+        snapshot["heroes"][0].update(favor={"level": 9, "exp": favor.levels[14]["Exp"]},
+                                    favor_breaks=[4])
+        economy.save_snapshot(1, snapshot)
+        row = favor.levels[9]
+        for item, qty in zip(row["BreakItem"], row["BreakItemNum"], strict=True):
+            store.db.execute("INSERT OR REPLACE INTO inventory VALUES (1,?,?)", (item, qty))
+    call(date, ctx, "QueryHeroDate", heroId=1003)
+    dispatcher = Dispatcher(favor.handlers(), refresh_response=date.refresh_after_update)
+    req = packet({"heroId": 1003}, name="C2L_FavorBreak")
+    reply = asyncio.run(dispatcher.dispatch(ctx, req)).response
+    updates = [m for m in reply.pushes if m.message_name == "L2C_QueryHeroDate"]
+    assert len(updates) == 1
+    assert [NPC_DATE.decode(d)["status"] for d in updates[0].values["date"]] == [3, 3]
+    assert ctx.session.date_watch is None
+
+
 def test_choices_must_belong_to_the_requested_date(env):
     service, ctx = prepare(env, 1003)
     row, other = date_rows(1003)
@@ -68,6 +129,12 @@ def test_contract_spends_once_grants_skin_and_advances_to_twenty(env):
     service, ctx = prepare(env)
     answer = call(service, ctx, 'OpenContract', heroId=1010)
     assert answer.values['code'] == 10
+    from x2server.messages.economy import REWARD, REWARD_ITEM
+    from x2server.player.wish import WishService
+    view = REWARD.decode(answer.values["rewardData"])
+    assert [REWARD_ITEM.decode(i)["itemId"] for i in view["rewardItem"]] == [1221004, 1271004]
+    skin, = view["transformHero"]
+    assert WishService.TRANSFORM_HERO.decode(skin) == {"heroId": 1221004, "transform": False}
     assert store.db.execute('SELECT quantity FROM inventory WHERE player_id=1 AND item_id=1204011').fetchone()[0] == 1
     assert dict(store.db.execute('SELECT item_id,quantity FROM inventory WHERE player_id=1 '
                                 'AND item_id IN (1221004,1271004)')) == {1221004: 1, 1271004: 1}
@@ -78,6 +145,27 @@ def test_contract_spends_once_grants_skin_and_advances_to_twenty(env):
     assert call(service, ctx, 'OpenContract', heroId=1010).values['code'] == 13
     assert store.db.execute('SELECT quantity FROM inventory WHERE player_id=1 AND item_id=1204011').fetchone()[0] == 1
     assert call(service, ctx, 'QueryHeroDate', heroId=1010).values['skin'] == 1
+
+
+def test_date_catalog_all_heroes_use_their_own_dates_and_contract_display(env):
+    from x2server.messages.economy import REWARD
+    from x2server.player.date import covenant_skins
+    from x2server.player.favor import date_catalog
+    from x2server.player.wish import WishService
+    skins = covenant_skins()
+    for hero_id in map(int, date_catalog()["by_hero"]):
+        service, ctx = prepare(env, hero_id)
+        query = call(service, ctx, "QueryHeroDate", heroId=hero_id)
+        rows = [NPC_DATE.decode(d) for d in query.values["date"]]
+        assert [r["id"] for r in rows] == [d["id"] for d in date_rows(hero_id)]
+        assert all(r["status"] == 3 for r in rows)
+        response = call(service, ctx, "OpenContract", heroId=hero_id)
+        assert response.values["code"] == 10
+        reward = REWARD.decode(response.values["rewardData"])
+        displayed = [WishService.TRANSFORM_HERO.decode(v)["heroId"]
+                     for v in reward.get("transformHero", [])]
+        assert displayed == ([skins[hero_id][0]] if hero_id in skins else [])
+        assert call(service, ctx, "QueryHeroDate", heroId=hero_id).values["skin"] == 1
 
 
 @pytest.mark.parametrize('missing', ['item', 'chip', 'experience'])

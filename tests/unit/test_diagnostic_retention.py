@@ -259,7 +259,9 @@ def test_all_save_tables_preserve_functional_records_during_cleanup(rich_env):
     with store.db:
         prune_account(store.db,player,NOW-KEEP_SECONDS)
     after=manager.canonical_state(player)
-    assert len(before['tables'])==102
+    from x2server.player.save_manager import PLAYER_TABLES
+    assert set(before['tables']) == set(after['tables']) == set(PLAYER_TABLES)
+    assert {'hero_contracts', 'hero_date_options'} <= set(before['tables'])
     for table in before['tables']:
         if table not in TABLES:
             assert after['tables'][table]==before['tables'][table],table

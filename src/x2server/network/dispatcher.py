@@ -70,8 +70,10 @@ class Dispatcher:
         handlers: Mapping[str, Handler] | None = None,
         registry: MessageRegistry = CORE_MESSAGE_REGISTRY,
         wait_for_database: Callable[[], Awaitable[None]] | None = None,
+        refresh_response: Callable[[DispatchContext, OutboundMessage], OutboundMessage] | None = None,
     ) -> None:
         self._wait_for_database = wait_for_database
+        self._refresh_response = refresh_response
         # Only gate the turn BEFORE invoking a handler. Never hold this lock
         # across handler/network awaits. Under a burst of synchronous SQLite
         # handlers this gives timers and socket tasks a turn between requests.
@@ -136,4 +138,10 @@ class Dispatcher:
             # Do not retry a mutation or claim success; keep the transport alive.
             LOGGER.warning('database busy; request refused response=%s', name, extra=extra)
             response = OutboundMessage(name, {error_field: 13})
+        if response is not None and self._refresh_response is not None:
+            try:
+                response = self._refresh_response(context, response)
+            except Exception:
+                # A failed supplementary read must never mask a committed mutation.
+                LOGGER.exception("supplementary refresh failed", extra=extra)
         return DispatchOutcome(DispatchStatus.HANDLED, entry.name, response)

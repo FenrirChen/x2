@@ -322,6 +322,8 @@ class BattleService:
                         from .star_chart import consume_battle_ai
                         consume_battle_ai(self.economy, player_id, section)
                     self.store.db.execute("INSERT OR IGNORE INTO economy_checkouts VALUES (?,?,?)", (player_id, digest, row["uuid"]))
+                    if section_type == 20 and self.economy.season.is_challenge(section):
+                        request = dict(request, outsideItems=[], mazeItems=[])
                     values["rewardData"], reward_equips = self.economy.settle(
                         player_id, row["uuid"], section, request.get("success", False), section_type,
                         request.get("outsideItems", []), request.get("mazeItems", []),
@@ -671,6 +673,8 @@ class BattleService:
             if resumed:
                 return OutboundMessage('L2C_FightData',resumed,pushes=self.economy.pushes(player['id']))
         selected_relics = request.get("selectedRelicList", [])
+        if section == 2161332 and (not activity or len(selected_relics) > activity.sakura_relic_slots(player['id'])):
+            return reject
         if selected_relics:
             from .login import relic_item_ids
             from importlib.resources import files
@@ -702,7 +706,13 @@ class BattleService:
                     equipped, suit_effects = equipment(hero)
                     other_bonus = {}
                 else:
-                    equipped, suit_effects = battle_equipment(self.store, player['id'], hero)
+                    loadout = hero
+                    if self.economy and self.economy.season.is_challenge(section):
+                        season = self.economy.season
+                        ids = season.trial_equipment(player['id'])
+                        loadout = dict(hero, equips=[e for e in hero.get('season_equips', [])
+                            if e.get('season_instance') == season.instance and e['equip_id'] in ids])
+                    equipped, suit_effects = battle_equipment(self.store, player['id'], loadout)
                     other_bonus = other_attributes(self.store, player['id'], hero)
                 artifact_bonus = artifact_attributes(stat_hero)
                 if hero.get('trial_unit'):
@@ -756,6 +766,7 @@ class BattleService:
             fight_heroes.append(FIGHT_HERO.encode({**hero_values, "heroGodEquip": god_equip, "battleSkinId": hero.get("trial_skin", skin[0] if skin else 0),
                 "heroSkill": skills, "heroAttrCount": attrs, "attrAdd": base,
                 "talentAttr": self.economy.season.battle_talents(player["id"]) if self.economy else [],
+                "seasonUnitAttr": self.economy.season.battle_passives(section, hero["id"]) if self.economy else [],
                 "heroEquip": equipped, "equipSuitAttr": suit_effects}))
         # Official chain (ARM64 2026-09-25): BattleInfo.SetSceneInfo copies
         # FightData.dropData.dropValues -> BattleInfo.dropValues, which JudgeDropItem

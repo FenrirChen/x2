@@ -1,0 +1,1795 @@
+{
+  "source": "ActivityReal group 95, ActivityDungeon, battle_entry_catalog, ShopConfig, ShopGoodsGroup and audited OfflineSakuraEndGoods. Two inactive slots excluded.",
+  "theme": {
+    "group": 95,
+    "title": "樱之岛·逆死",
+    "title_key": 13430771,
+    "activities": [
+      {
+        "ActivityID": 70052,
+        "ActivityParentType": {
+          "value": 1,
+          "enum": "E_BigEvent"
+        },
+        "ActivityType": {
+          "value": 24,
+          "enum": "E_MainPreNotice"
+        },
+        "ActivityGroup": 95,
+        "ActivityName": 700521,
+        "OpenLever": 17,
+        "OpenTime": 131432400,
+        "EndTime": 131518799,
+        "ActivityParam2": [
+          776834
+        ],
+        "ActivityParam3": [
+          70053
+        ],
+        "ActivityParam4": [
+          13102681
+        ],
+        "ActivityReward": [
+          776834
+        ],
+        "ActivityDescription": "",
+        "ActivityTaps": ""
+      },
+      {
+        "ActivityID": 70053,
+        "ActivityParentType": {
+          "value": 1,
+          "enum": "E_BigEvent"
+        },
+        "ActivityType": {
+          "value": 25,
+          "enum": "E_MainActivity"
+        },
+        "ActivityGroup": 95,
+        "ActivityName": 700531,
+        "OpenLever": 17,
+        "OpenTime": 131518800,
+        "EndTime": 133073999,
+        "ActivityParam1": [
+          2061010,
+          2061011,
+          2061012,
+          2061013,
+          2061014,
+          2061015,
+          2061016,
+          2061017,
+          2061018,
+          2061019,
+          2061020,
+          2061021,
+          2061022,
+          2061023,
+          2061024,
+          2061025,
+          2061026
+        ],
+        "ActivityParam3": [
+          70052
+        ],
+        "ActivityParam4": [
+          8
+        ],
+        "BGMID": [
+          9036
+        ],
+        "ActivityTaps": ""
+      },
+      {
+        "ActivityID": 70054,
+        "ActivityParentType": {
+          "value": 1,
+          "enum": "E_BigEvent"
+        },
+        "ActivityType": {
+          "value": 43,
+          "enum": "E_ActivityShop"
+        },
+        "ActivityGroup": 95,
+        "ActivityName": 700541,
+        "OpenLever": 17,
+        "OpenTime": 131518800,
+        "EndTime": 133333199,
+        "ActivityParam1": [
+          863,
+          864,
+          865,
+          866
+        ],
+        "ActivityParam2": [
+          70053
+        ],
+        "ActivityParam3": [
+          1251174
+        ],
+        "ActivityParam4": [
+          1942301
+        ],
+        "ActivityDescription": "",
+        "ActivityTaps": ""
+      }
+    ],
+    "chapter_ids": [
+      2061010,
+      2061011,
+      2061012,
+      2061013,
+      2061014,
+      2061015,
+      2061016,
+      2061017,
+      2061018,
+      2061019,
+      2061020,
+      2061021,
+      2061022,
+      2061023,
+      2061024,
+      2061025,
+      2061026
+    ],
+    "section_ids": [
+      2161301,
+      2161302,
+      2161303,
+      2161304,
+      2161305,
+      2161306,
+      2161307,
+      2161308,
+      2161309,
+      2161310,
+      2161311,
+      2161321,
+      2161322,
+      2161323,
+      2161324,
+      2161325,
+      2161326,
+      2161327,
+      2161328,
+      2161331,
+      2161332
+    ],
+    "state_slot": 8
+  },
+  "sections": [
+    {
+      "SectionID": 2161301,
+      "ChapterID": 2061010,
+      "Maps": [
+        2261301
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776824,
+        776836
+      ],
+      "VReward": [
+        776556
+      ],
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      },
+      "DifficultyLevel": 0
+    },
+    {
+      "SectionID": 2161302,
+      "ChapterID": 2061011,
+      "Maps": [
+        2261302
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776824
+      ],
+      "VReward": [
+        776556
+      ],
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      },
+      "DifficultyLevel": 0
+    },
+    {
+      "SectionID": 2161303,
+      "ChapterID": 2061012,
+      "Maps": [
+        2261303
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776824
+      ],
+      "VReward": [
+        776556
+      ],
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      },
+      "DifficultyLevel": 0
+    },
+    {
+      "SectionID": 2161304,
+      "ChapterID": 2061013,
+      "Maps": [
+        2261304
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776824
+      ],
+      "VReward": [
+        776556
+      ],
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      },
+      "DifficultyLevel": 0
+    },
+    {
+      "SectionID": 2161305,
+      "ChapterID": 2061014,
+      "Maps": [
+        2261305
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776824
+      ],
+      "VReward": [
+        776556
+      ],
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      },
+      "DifficultyLevel": 0
+    },
+    {
+      "SectionID": 2161306,
+      "ChapterID": 2061015,
+      "Maps": [
+        2261306
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776824
+      ],
+      "VReward": [
+        776556
+      ],
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      },
+      "DifficultyLevel": 0
+    },
+    {
+      "SectionID": 2161307,
+      "ChapterID": 2061016,
+      "Maps": [
+        2261307
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776824
+      ],
+      "VReward": [
+        776556
+      ],
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      },
+      "DifficultyLevel": 0
+    },
+    {
+      "SectionID": 2161308,
+      "ChapterID": 2061017,
+      "Maps": [
+        2261308
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776830
+      ],
+      "VReward": [
+        776556
+      ],
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      },
+      "DifficultyLevel": 0
+    },
+    {
+      "SectionID": 2161309,
+      "ChapterID": 2061018,
+      "Maps": [
+        2261309
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776830
+      ],
+      "VReward": [
+        776556
+      ],
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      },
+      "DifficultyLevel": 0
+    },
+    {
+      "SectionID": 2161310,
+      "ChapterID": 2061019,
+      "Maps": [
+        2261310
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776830,
+        776835
+      ],
+      "VReward": [
+        776556
+      ],
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      },
+      "DifficultyLevel": 0
+    },
+    {
+      "SectionID": 2161311,
+      "ChapterID": 2061020,
+      "Maps": [
+        2261311
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776830
+      ],
+      "VReward": [
+        776556
+      ],
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      },
+      "DifficultyLevel": 0
+    },
+    {
+      "SectionID": 2161321,
+      "ChapterID": 2061021,
+      "Maps": [
+        2261321
+      ],
+      "ManualValue": 12,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776825
+      ],
+      "VReward": [
+        776553
+      ],
+      "ContinueFightID": 9,
+      "ContinueFightConsume": 6,
+      "DifficultyLevel": 1,
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      }
+    },
+    {
+      "SectionID": 2161322,
+      "ChapterID": 2061022,
+      "Maps": [
+        2261322
+      ],
+      "ManualValue": 18,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776825
+      ],
+      "VReward": [
+        776554
+      ],
+      "ContinueFightID": 9,
+      "ContinueFightConsume": 9,
+      "DifficultyLevel": 2,
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      }
+    },
+    {
+      "SectionID": 2161323,
+      "ChapterID": 2061023,
+      "Maps": [
+        2261323
+      ],
+      "ManualValue": 24,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776825
+      ],
+      "VReward": [
+        776555
+      ],
+      "ContinueFightID": 9,
+      "ContinueFightConsume": 12,
+      "DifficultyLevel": 3,
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      }
+    },
+    {
+      "SectionID": 2161324,
+      "ChapterID": 2061024,
+      "Maps": [
+        2261324
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "FirVReward": [
+        776825
+      ],
+      "VReward": [
+        776556
+      ],
+      "ContinueFightID": 9,
+      "ContinueFightConsume": 15,
+      "DifficultyLevel": 4,
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      }
+    },
+    {
+      "SectionID": 2161325,
+      "ChapterID": 2061021,
+      "Maps": [
+        2261321
+      ],
+      "ManualValue": 12,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "VReward": [
+        776826,
+        776553
+      ],
+      "ContinueFightID": 9,
+      "ContinueFightConsume": 6,
+      "DifficultyLevel": 1,
+      "Type": {
+        "value": 15,
+        "enum": "E_ActivityBattle"
+      }
+    },
+    {
+      "SectionID": 2161326,
+      "ChapterID": 2061022,
+      "Maps": [
+        2261322
+      ],
+      "ManualValue": 18,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "VReward": [
+        776827,
+        776554
+      ],
+      "ContinueFightID": 9,
+      "ContinueFightConsume": 9,
+      "DifficultyLevel": 2,
+      "Type": {
+        "value": 15,
+        "enum": "E_ActivityBattle"
+      }
+    },
+    {
+      "SectionID": 2161327,
+      "ChapterID": 2061023,
+      "Maps": [
+        2261323
+      ],
+      "ManualValue": 24,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "VReward": [
+        776828,
+        776555
+      ],
+      "ContinueFightID": 9,
+      "ContinueFightConsume": 12,
+      "DifficultyLevel": 3,
+      "Type": {
+        "value": 15,
+        "enum": "E_ActivityBattle"
+      }
+    },
+    {
+      "SectionID": 2161328,
+      "ChapterID": 2061024,
+      "Maps": [
+        2261324
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "VReward": [
+        776829,
+        776556
+      ],
+      "ContinueFightID": 9,
+      "ContinueFightConsume": 15,
+      "DifficultyLevel": 4,
+      "Type": {
+        "value": 15,
+        "enum": "E_ActivityBattle"
+      }
+    },
+    {
+      "SectionID": 2161331,
+      "ChapterID": 2061025,
+      "Maps": [
+        2261331
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "VReward": [
+        776833,
+        776556
+      ],
+      "DifficultyLevel": 1,
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      }
+    },
+    {
+      "SectionID": 2161332,
+      "ChapterID": 2061026,
+      "Maps": [
+        2261332
+      ],
+      "ManualValue": 30,
+      "Open": 150,
+      "OpenType": {
+        "value": 1,
+        "enum": "E_Level"
+      },
+      "OpenParam": 17,
+      "AssistType": {
+        "value": 2,
+        "enum": "E_Friend"
+      },
+      "VReward": [
+        776831,
+        776556
+      ],
+      "DifficultyLevel": 2,
+      "Type": {
+        "value": 14,
+        "enum": "E_ActivityStory"
+      }
+    }
+  ],
+  "shops": [
+    {
+      "group": 95,
+      "theme": "樱之岛·逆死",
+      "shopId": 863,
+      "stage": 1,
+      "unlock": {
+        "kind": "none"
+      },
+      "goods": [
+        {
+          "goodsId": 1940001,
+          "itemId": 1237914,
+          "num": 1,
+          "canBuyTimes": 1,
+          "price": 180,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1940101,
+          "itemId": 1237925,
+          "num": 1,
+          "canBuyTimes": 1,
+          "price": 180,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1940201,
+          "itemId": 1237900,
+          "num": 30,
+          "canBuyTimes": 10,
+          "price": 15,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1940301,
+          "itemId": 1237801,
+          "num": 10,
+          "canBuyTimes": 6,
+          "price": 15,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1940401,
+          "itemId": 1237802,
+          "num": 10,
+          "canBuyTimes": 6,
+          "price": 30,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1940501,
+          "itemId": 1237831,
+          "num": 3,
+          "canBuyTimes": 10,
+          "price": 6,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1940601,
+          "itemId": 1237832,
+          "num": 3,
+          "canBuyTimes": 6,
+          "price": 36,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1940701,
+          "itemId": 1238047,
+          "num": 3,
+          "canBuyTimes": 6,
+          "price": 9,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1940801,
+          "itemId": 1238048,
+          "num": 3,
+          "canBuyTimes": 6,
+          "price": 18,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1940901,
+          "itemId": 1238052,
+          "num": 4,
+          "canBuyTimes": 6,
+          "price": 20,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1941001,
+          "itemId": 1238053,
+          "num": 4,
+          "canBuyTimes": 6,
+          "price": 20,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1941101,
+          "itemId": 1238054,
+          "num": 4,
+          "canBuyTimes": 6,
+          "price": 20,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1941201,
+          "itemId": 1238055,
+          "num": 4,
+          "canBuyTimes": 6,
+          "price": 20,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1941301,
+          "itemId": 1238100,
+          "num": 10,
+          "canBuyTimes": 12,
+          "price": 10,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1941401,
+          "itemId": 1238101,
+          "num": 10,
+          "canBuyTimes": 12,
+          "price": 20,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1941501,
+          "itemId": 1203001,
+          "num": 1,
+          "canBuyTimes": 10,
+          "price": 60,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1941601,
+          "itemId": 1237901,
+          "num": 10000,
+          "canBuyTimes": 8,
+          "price": 20,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1941701,
+          "itemId": 1237906,
+          "num": 1000,
+          "canBuyTimes": 5,
+          "price": 50,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1941801,
+          "itemId": 1237907,
+          "num": 5000,
+          "canBuyTimes": 4,
+          "price": 50,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1941901,
+          "itemId": 1237912,
+          "num": 100,
+          "canBuyTimes": 5,
+          "price": 40,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        }
+      ]
+    },
+    {
+      "group": 95,
+      "theme": "樱之岛·逆死",
+      "shopId": 864,
+      "stage": 2,
+      "unlock": {
+        "kind": "chapter_pass",
+        "chapter": 2061021
+      },
+      "goods": [
+        {
+          "goodsId": 1942001,
+          "itemId": 1237914,
+          "num": 1,
+          "canBuyTimes": 1,
+          "price": 180,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1942101,
+          "itemId": 1237925,
+          "num": 1,
+          "canBuyTimes": 1,
+          "price": 180,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1942201,
+          "itemId": 1237900,
+          "num": 30,
+          "canBuyTimes": 15,
+          "price": 15,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1942301,
+          "itemId": 1251170,
+          "num": 1,
+          "canBuyTimes": 15,
+          "price": 200,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1942401,
+          "itemId": 1237803,
+          "num": 5,
+          "canBuyTimes": 10,
+          "price": 36,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1942501,
+          "itemId": 1237804,
+          "num": 5,
+          "canBuyTimes": 10,
+          "price": 72,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1942601,
+          "itemId": 1237833,
+          "num": 1,
+          "canBuyTimes": 12,
+          "price": 24,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1942701,
+          "itemId": 1238049,
+          "num": 3,
+          "canBuyTimes": 6,
+          "price": 36,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1942801,
+          "itemId": 1238056,
+          "num": 3,
+          "canBuyTimes": 6,
+          "price": 30,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1942901,
+          "itemId": 1238057,
+          "num": 3,
+          "canBuyTimes": 6,
+          "price": 30,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1943001,
+          "itemId": 1238058,
+          "num": 3,
+          "canBuyTimes": 6,
+          "price": 30,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1943101,
+          "itemId": 1238059,
+          "num": 3,
+          "canBuyTimes": 6,
+          "price": 30,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1943201,
+          "itemId": 1238102,
+          "num": 10,
+          "canBuyTimes": 12,
+          "price": 40,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1943301,
+          "itemId": 1238103,
+          "num": 10,
+          "canBuyTimes": 12,
+          "price": 80,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1943401,
+          "itemId": 1202080,
+          "num": 1,
+          "canBuyTimes": 5,
+          "price": 60,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1943501,
+          "itemId": 1202081,
+          "num": 1,
+          "canBuyTimes": 5,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1943601,
+          "itemId": 1202082,
+          "num": 1,
+          "canBuyTimes": 5,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1943701,
+          "itemId": 1202083,
+          "num": 1,
+          "canBuyTimes": 5,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1943801,
+          "itemId": 1202084,
+          "num": 1,
+          "canBuyTimes": 5,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1943901,
+          "itemId": 1203002,
+          "num": 1,
+          "canBuyTimes": 10,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1944001,
+          "itemId": 1237901,
+          "num": 10000,
+          "canBuyTimes": 12,
+          "price": 20,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1944101,
+          "itemId": 1237906,
+          "num": 1000,
+          "canBuyTimes": 5,
+          "price": 50,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1944201,
+          "itemId": 1237907,
+          "num": 5000,
+          "canBuyTimes": 4,
+          "price": 50,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1944301,
+          "itemId": 1237912,
+          "num": 100,
+          "canBuyTimes": 5,
+          "price": 40,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        }
+      ]
+    },
+    {
+      "group": 95,
+      "theme": "樱之岛·逆死",
+      "shopId": 865,
+      "stage": 3,
+      "unlock": {
+        "kind": "chapter_pass",
+        "chapter": 2061022
+      },
+      "goods": [
+        {
+          "goodsId": 1944401,
+          "itemId": 1237914,
+          "num": 1,
+          "canBuyTimes": 1,
+          "price": 180,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1944501,
+          "itemId": 1237925,
+          "num": 1,
+          "canBuyTimes": 1,
+          "price": 180,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1944601,
+          "itemId": 1237900,
+          "num": 30,
+          "canBuyTimes": 20,
+          "price": 15,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1944701,
+          "itemId": 1251170,
+          "num": 1,
+          "canBuyTimes": 15,
+          "price": 200,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1944901,
+          "itemId": 1237805,
+          "num": 3,
+          "canBuyTimes": 10,
+          "price": 72,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1945001,
+          "itemId": 1237834,
+          "num": 1,
+          "canBuyTimes": 6,
+          "price": 48,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1945101,
+          "itemId": 1238050,
+          "num": 3,
+          "canBuyTimes": 6,
+          "price": 72,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1945201,
+          "itemId": 1238060,
+          "num": 3,
+          "canBuyTimes": 6,
+          "price": 60,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1945301,
+          "itemId": 1238061,
+          "num": 3,
+          "canBuyTimes": 6,
+          "price": 60,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1945401,
+          "itemId": 1238062,
+          "num": 3,
+          "canBuyTimes": 6,
+          "price": 60,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1945501,
+          "itemId": 1238063,
+          "num": 3,
+          "canBuyTimes": 6,
+          "price": 60,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1945601,
+          "itemId": 1238104,
+          "num": 10,
+          "canBuyTimes": 12,
+          "price": 160,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1945701,
+          "itemId": 1202080,
+          "num": 1,
+          "canBuyTimes": 5,
+          "price": 60,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1945801,
+          "itemId": 1202081,
+          "num": 1,
+          "canBuyTimes": 5,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1945901,
+          "itemId": 1202082,
+          "num": 1,
+          "canBuyTimes": 5,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1946001,
+          "itemId": 1202083,
+          "num": 1,
+          "canBuyTimes": 5,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1946101,
+          "itemId": 1202084,
+          "num": 1,
+          "canBuyTimes": 5,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1946201,
+          "itemId": 1203003,
+          "num": 1,
+          "canBuyTimes": 10,
+          "price": 300,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1946301,
+          "itemId": 1237901,
+          "num": 10000,
+          "canBuyTimes": 15,
+          "price": 20,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1946401,
+          "itemId": 1237906,
+          "num": 1000,
+          "canBuyTimes": 5,
+          "price": 50,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1946501,
+          "itemId": 1237907,
+          "num": 5000,
+          "canBuyTimes": 6,
+          "price": 50,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1946601,
+          "itemId": 1237912,
+          "num": 100,
+          "canBuyTimes": 5,
+          "price": 40,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        }
+      ]
+    },
+    {
+      "group": 95,
+      "theme": "樱之岛·逆死",
+      "shopId": 866,
+      "stage": 4,
+      "unlock": {
+        "kind": "chapter_pass",
+        "chapter": 2061023
+      },
+      "goods": [
+        {
+          "goodsId": 1946701,
+          "itemId": 1237914,
+          "num": 1,
+          "canBuyTimes": 2,
+          "price": 180,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1946801,
+          "itemId": 1237925,
+          "num": 1,
+          "canBuyTimes": 2,
+          "price": 180,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1946901,
+          "itemId": 1237900,
+          "num": 30,
+          "canBuyTimes": 25,
+          "price": 15,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1947001,
+          "itemId": 1203000,
+          "num": 1,
+          "canBuyTimes": 1,
+          "price": 7200,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1947101,
+          "itemId": 1251170,
+          "num": 1,
+          "canBuyTimes": 20,
+          "price": 200,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1947301,
+          "itemId": 1237806,
+          "num": 2,
+          "canBuyTimes": 10,
+          "price": 216,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1947401,
+          "itemId": 1237835,
+          "num": 1,
+          "canBuyTimes": 4,
+          "price": 96,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1947501,
+          "itemId": 1238051,
+          "num": 2,
+          "canBuyTimes": 6,
+          "price": 144,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1947601,
+          "itemId": 1238064,
+          "num": 2,
+          "canBuyTimes": 6,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1947701,
+          "itemId": 1238065,
+          "num": 2,
+          "canBuyTimes": 6,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1947801,
+          "itemId": 1238066,
+          "num": 2,
+          "canBuyTimes": 6,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1947901,
+          "itemId": 1238067,
+          "num": 2,
+          "canBuyTimes": 6,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1948001,
+          "itemId": 1238105,
+          "num": 5,
+          "canBuyTimes": 12,
+          "price": 240,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1948101,
+          "itemId": 1202080,
+          "num": 1,
+          "canBuyTimes": 10,
+          "price": 60,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1948201,
+          "itemId": 1202081,
+          "num": 1,
+          "canBuyTimes": 10,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1948301,
+          "itemId": 1202082,
+          "num": 1,
+          "canBuyTimes": 10,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1948401,
+          "itemId": 1202083,
+          "num": 1,
+          "canBuyTimes": 10,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1948501,
+          "itemId": 1202084,
+          "num": 1,
+          "canBuyTimes": 10,
+          "price": 120,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1948601,
+          "itemId": 1237901,
+          "num": 10000,
+          "canBuyTimes": 15,
+          "price": 20,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1948701,
+          "itemId": 1237906,
+          "num": 1000,
+          "canBuyTimes": 5,
+          "price": 50,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1948801,
+          "itemId": 1237907,
+          "num": 5000,
+          "canBuyTimes": 6,
+          "price": 50,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        },
+        {
+          "goodsId": 1948901,
+          "itemId": 1237912,
+          "num": 100,
+          "canBuyTimes": 5,
+          "price": 40,
+          "currencyItemId": 1237976,
+          "currencyType": 982,
+          "goodsTag": 3,
+          "limited": 5
+        }
+      ]
+    }
+  ]
+}

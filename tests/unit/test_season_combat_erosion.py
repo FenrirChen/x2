@@ -163,3 +163,95 @@ def test_jewel_changes_saved_erosion_bonus_without_reroll_and_full_save_preserve
         assert s.state(1)['artifact_erosion']==before
         assert s.artifact.attributes(1,store.get(1)['snapshot']['heroes'][0])=={145:56}
     finally:manager.close()
+
+
+@pytest.mark.parametrize('skip_moon', [False, True])
+def test_saved_erosion_follows_hero_across_seasons(env, monkeypatch, skip_moon):
+    from x2server.player.season_schedule import MOON_START, LEISURE_START, LEISURE_END
+    store, e, s = env
+    setup_artifact(store, e, s)
+    hero = store.get(1)['snapshot']['heroes'][0]
+    monkeypatch.setattr('x2server.player.season_artifact.secrets.randbelow', lambda n: 0)
+    assert operate(s, 1).values['code'] == 10
+    assert operate(s, 2, rid=2).values['code'] == 10
+    assert operate(s, 1, slot=1, rid=3).values['code'] == 10
+    source = s.state(1)['artifact_erosion']['1003']
+    assert source['pending']
+    expected = source['saved']
+    for start in ([LEISURE_START, LEISURE_END] if skip_moon else [MOON_START, LEISURE_START, LEISURE_END]):
+        e.clock = lambda: start
+        assert s.active(1)
+        assert s.artifact.view(1, hero)['god_equip']['artifact_properties'] == list(expected.values())
+        assert not s.artifact.view(1, hero)['god_equip']['random_artifact_properties']
+        assert not s.artifact.attributes(1, dict(hero, god_equip={'id': 999}))
+        state = s.state(1)
+        assert state['exp'] == 0 and not state['talents']
+        assert state['artifact_erosion']['1003']['saved'] == expected
+        assert s.artifact.attributes(1, hero) == {p['attrType']: p['attrVal'] for p in expected.values()}
+        if start == MOON_START:
+            # A newly confirmed roll takes precedence over the origin record.
+            monkeypatch.setattr('x2server.player.season_artifact.secrets.randbelow', lambda n: n - 1)
+            assert operate(s, 1, rid=11).values['code'] == 10
+            assert operate(s, 2, rid=12).values['code'] == 10
+            expected = s.state(1)['artifact_erosion']['1003']['saved']
+            assert expected != source['saved']
+
+
+def test_existing_season_keeps_its_own_rolls_and_inherits_missing_slots_once(env, monkeypatch):
+    from x2server.player.season_schedule import MOON_START
+    store, e, s = env
+    setup_artifact(store, e, s)
+    monkeypatch.setattr('x2server.player.season_artifact.secrets.randbelow', lambda n: 0)
+    for slot in (0, 1):
+        assert operate(s, 1, slot=slot, rid=2*slot+1).values['code'] == 10
+        assert operate(s, 2, slot=slot, rid=2*slot+2).values['code'] == 10
+    old = s.state(1)['artifact_erosion']['1003']['saved']
+    e.clock = lambda: MOON_START
+    monkeypatch.setattr('x2server.player.season_artifact.secrets.randbelow', lambda n: n - 1)
+    assert operate(s, 1, rid=12).values['code'] == 10
+    assert operate(s, 2, rid=13).values['code'] == 10
+    assert operate(s, 1, slot=2, rid=14).values['code'] == 10
+    with e.transaction():
+        legacy = s.state(1)
+        legacy.pop('erosion_inherited')
+        legacy['artifact_erosion']['1003']['saved'].pop('1')
+        s.write(1, legacy)
+    current = s.state(1)['artifact_erosion']['1003']
+    assert current['saved']['0'] != old['0']
+    assert current['saved']['1'] == old['1']
+    assert current['pending'] == legacy['artifact_erosion']['1003']['pending']
+    assert current == s.state(1)['artifact_erosion']['1003']
+
+
+def test_restore_old_archive_in_new_season_does_not_repeat_payment_or_preview(env, monkeypatch, tmp_path):
+    from tests.unit.test_save_manager import build_full_schema
+    from x2server.player.save_manager import SaveManager
+    from x2server.player.season_schedule import LEISURE_START
+    store, e, s = env
+    setup_artifact(store, e, s)
+    monkeypatch.setattr('x2server.player.season_artifact.secrets.randbelow', lambda n: 0)
+    assert operate(s, 1).values['code'] == 10
+    assert operate(s, 2, rid=2).values['code'] == 10
+    assert operate(s, 1, slot=1, rid=3).values['code'] == 10
+    build_full_schema(store)
+    manager = SaveManager(store, backup_root=tmp_path/'backups')
+
+    def stock():
+        return [tuple(row) for row in store.db.execute(
+            'SELECT item_id,quantity FROM inventory WHERE player_id=1 AND item_id BETWEEN 1238106 AND 1238110 ORDER BY item_id')]
+
+    try:
+        paid = stock()
+        old = manager.export_save(1)
+        e.clock = lambda: LEISURE_START
+        for _ in range(2):
+            manager.import_save(1, old)
+            hero = store.get(1)['snapshot']['heroes'][0]
+            assert s.artifact.attributes(1, hero) == {145: 50}
+            assert not s.state(1)['artifact_erosion']['1003']['pending']
+            assert len(s.state(1)['artifact_erosion']['1003']['saved']) == 1
+            assert stock() == paid
+            assert not store.db.execute('SELECT 1 FROM season_events WHERE player_id=1 AND instance_id=?',
+                                        (s.instance,)).fetchone()
+    finally:
+        manager.close()

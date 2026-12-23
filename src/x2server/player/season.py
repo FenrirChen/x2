@@ -1,4 +1,4 @@
-"""Origin Paradox, independent of theme activity rotation and account identity."""
+"""Scheduled battle passes, independent of theme activity rotation and account identity."""
 from collections import Counter
 from functools import lru_cache
 from importlib.resources import files
@@ -15,7 +15,7 @@ from x2server.protocol.errors import ProtocolError
 from x2server.protocol.registry import CORE_MESSAGE_REGISTRY
 from .economy import UnresolvedEconomy
 from .task_calendar import task_period
-from .season_schedule import current_season, ANCHOR, DURATION
+from .season_schedule import current_season, origin_start, DURATION, MOON_START, LEISURE_START
 
 
 def ev(value):
@@ -33,32 +33,19 @@ class SeasonRejected(UnresolvedEconomy):
         self.code = code
 
 
-class SeasonService:
-    # Original UnitBase E_LieXi AutoEvents have SubEndEvents 68712/68912.
-    # These are completion markers; starts, door-closing and transport do not seal rifts.
-    RIFT_NPC_EVENTS = frozenset({68712, 68912})
-    ACTIVITY = 74001
-    CONFIG = 10000
-    GROUP = 16
-    TASK_KIND = 15
-    ACTIVE_ITEM = 1237999
-    EXP_ITEM = 1291001
-    POINT_ITEM = 1291002
-    # Friend coin gifting is not restored; do not assign its impossible task.
-    UNAVAILABLE_TASK_EVENTS = {71}
-
-    def __init__(self, economy, *, enabled=None, instance=None):
-        self.e, self.store = economy, economy.store
-        self.enabled = os.getenv('X2_ORIGIN_SEASON_ENABLED', '0') == '1' if enabled is None else enabled
-        self.base_instance = instance or os.getenv('X2_ORIGIN_SEASON_INSTANCE', 'origin-review-1')
-        if not self.instance or len(self.instance) > 100:
-            raise ValueError('invalid season instance')
-        self.data = catalog()
+class SeasonContent:
+    def __init__(self, data, activity, shop_activity, config, group):
+        self.data = data
+        self.ACTIVITY, self.CONFIG, self.GROUP = activity, config, group
         self.bp = next(r for r in self.data['battlepass'] if r['BattlepassID'] == self.CONFIG)
         self.activities = [r for r in self.data['activityreal']
-                           if r['ActivityID'] in (self.ACTIVITY, self.ACTIVITY + 1)
+                           if r['ActivityID'] in (activity, shop_activity)
                            and r.get('ActivityGroup') == self.GROUP]
         self.configs = {r['ID']: r for r in self.data['seasonconfig'] if self.ACTIVITY in r['SeasonID']}
+        self.unit_passives = {r['UnitID']: r['PassiveID'] for r in self.data.get('battlepassunit', [])}
+        self.awards = {r['ID']: r for r in self.data.get('battlepassaward', [])}
+        self.trial = {r['Level']: r['ID'] for r in self.configs.values() if not ev(r.get('Type'))}
+        self.challenge = {r['Level']: r['ID'] for r in self.configs.values() if ev(r.get('Type')) == 1}
         self.section_configs = {sid: r for r in self.configs.values() for sid in r['SectionGroup']}
         self.sections = {r['SectionID']: r for r in self.data['sectiontable'] if r['SectionID'] in self.section_configs}
         self.levels = {r['ID']: r for r in self.data['battlepasslevel'] if r['BattlepassID'] == self.CONFIG}
@@ -74,11 +61,68 @@ class SeasonService:
         self.ranks = [r for r in self.data['battlepassrank'] if r['ActivityID'] == self.ACTIVITY]
         self.stage_stars = {r['HeroStage']: r.get('BigStarNum', 0) for r in self.data['playerstage']}
         self.items = {r['ItemID']: r for r in self.data['item'] if r.get('ItemID')}
+
+
+@lru_cache(maxsize=3)
+def content(key):
+    if key == 'leisure':
+        data = json.loads(files('x2server').joinpath('data/leisure_season_catalog.json').read_text('utf8'))
+        return SeasonContent({**catalog(), **data}, 74007, 74008, 10002, 34)
+    if key == 'moon':
+        moon = json.loads(files('x2server').joinpath('data/moon_season_catalog.json').read_text('utf8'))
+        return SeasonContent({**catalog(), **moon}, 74004, 74006, 10001, 23)
+    return SeasonContent(catalog(), 74001, 74002, 10000, 16)
+
+
+def seasonal(field):
+    return property(lambda service: getattr(content(service.content_key), field))
+
+
+class SeasonService:
+    # Original UnitBase E_LieXi AutoEvents have SubEndEvents 68712/68912.
+    # These are completion markers; starts, door-closing and transport do not seal rifts.
+    RIFT_NPC_EVENTS = frozenset({68712, 68912})
+    # Unit 6535's transport button is the observable crystal interaction.
+    CRYSTAL_NPC_EVENTS = frozenset({68804})
+    ACTIVITY = seasonal('ACTIVITY')
+    CONFIG = seasonal('CONFIG')
+    GROUP = seasonal('GROUP')
+    data = seasonal('data')
+    bp = seasonal('bp')
+    activities = seasonal('activities')
+    configs = seasonal('configs')
+    awards = seasonal('awards')
+    trial = seasonal('trial')
+    challenge = seasonal('challenge')
+    section_configs = seasonal('section_configs')
+    sections = seasonal('sections')
+    levels = seasonal('levels')
+    conditions = seasonal('conditions')
+    lines = seasonal('lines')
+    tasks = seasonal('tasks')
+    achievements = seasonal('achievements')
+    talents = seasonal('talents')
+    ranks = seasonal('ranks')
+    stage_stars = seasonal('stage_stars')
+    items = seasonal('items')
+    TASK_KIND = 15
+    ACTIVE_ITEM = 1237999
+    EXP_ITEM = 1291001
+    POINT_ITEM = 1291002
+    # Friend coin gifting is not restored; do not assign its impossible task.
+    UNAVAILABLE_TASK_EVENTS = {71}
+
+    def __init__(self, economy, *, enabled=None, instance=None):
+        self.e, self.store = economy, economy.store
+        self.enabled = os.getenv('X2_ORIGIN_SEASON_ENABLED', '0') == '1' if enabled is None else enabled
+        self.base_instance = instance or os.getenv('X2_ORIGIN_SEASON_INSTANCE', 'origin-review-1')
+        if not self.base_instance or len(self.base_instance) > 100:
+            raise ValueError('invalid season instance')
         self.unit_types = {int(k): v for k, v in json.loads(files('x2server').joinpath('data/unit_types.json').read_text('utf8')).items()}
         self.sent_state = {}
         self.sent_task_ids = {}
         from .season_shop import SeasonShop
-        self.shop = SeasonShop(self)
+        self.shops = {key: SeasonShop(self, key) for key in ('origin', 'moon', 'leisure')}
         from .season_artifact import SeasonArtifact
         self.artifact = SeasonArtifact(self)
         with self.e.transaction():
@@ -101,11 +145,10 @@ class SeasonService:
                 success INTEGER NOT NULL DEFAULT 0)''')
             if self.enabled:
                 schedule = current_season(self.e.clock())
-                start = schedule['start'] if schedule and schedule['key'] == 'origin' else ANCHOR
-                self.store.db.execute('INSERT OR IGNORE INTO season_calendar VALUES (?,?,?,?,0)',
-                                     (self.instance, self.ACTIVITY, start, start + DURATION))
-                self.store.db.execute('UPDATE season_calendar SET start_sec=?,end_sec=? WHERE instance_id=?',
-                                     (start, start + DURATION, self.instance))
+                cycle = schedule['cycle'] if schedule else 0
+                for index in (cycle, cycle + 1):
+                    for start, instance in self.cycle_instances(index):
+                        self.register_period(instance, current_season(start)['activity'], start)
                 for row in self.store.db.execute('SELECT id FROM players').fetchall():
                     if self.active(row[0]):
                         self._state(row[0])  # Capture growth baselines at activation, not at first page visit.
@@ -113,15 +156,50 @@ class SeasonService:
     def handlers(self):
         return {name: self.handle for name in SEASON_SCHEMAS if name.startswith('C2L_')}
 
+    def register_period(self, instance, activity, start):
+        self.store.db.execute('''INSERT INTO season_calendar VALUES (?,?,?,?,0)
+            ON CONFLICT(instance_id) DO UPDATE SET start_sec=excluded.start_sec,end_sec=excluded.end_sec''',
+            (instance, activity, start, start + DURATION))
+
+    @property
+    def content_key(self):
+        period = current_season(self.e.clock())
+        return period['key'] if period and period['implemented'] else 'origin'
+
+    @property
+    def shop(self):
+        return self.shops[self.content_key]
+
+    @property
+    def moon_instance(self):
+        return 'moon-20261222:' + hashlib.sha256(self.base_instance.encode()).hexdigest()
+
+    @property
+    def leisure_instance(self):
+        return 'leisure-20270126:' + hashlib.sha256(self.base_instance.encode()).hexdigest()
+
+    def origin_instance(self, cycle):
+        return self.base_instance if cycle == 0 else f'{self.base_instance}:cycle:{cycle}'
+
+    def cycle_instances(self, cycle):
+        # Preserve the original keys for saves made before rotation was enabled.
+        suffix = f':cycle:{cycle}' if cycle else ''
+        offset = cycle * 3 * DURATION
+        return ((origin_start(cycle), self.origin_instance(cycle)),
+                (MOON_START + offset, self.moon_instance + suffix),
+                (LEISURE_START + offset, self.leisure_instance + suffix))
+
     @property
     def instance(self):
         period = current_season(self.e.clock())
-        cycle = period['cycle'] if period else 0
-        return self.base_instance if cycle == 0 else f'{self.base_instance}:cycle:{cycle}'
+        if not period or not period['implemented']:
+            return self.base_instance
+        return next(instance for start, instance in self.cycle_instances(period['cycle'])
+                    if start == period['start'])
 
     def calendar(self):
         period = current_season(self.e.clock())
-        if not period or period['key'] != 'origin':
+        if not period or not period['implemented']:
             return None
         row = self.store.db.execute('SELECT * FROM season_calendar WHERE instance_id=?', (self.instance,)).fetchone()
         return row or {'instance_id':self.instance,'activity_id':self.ACTIVITY,
@@ -134,7 +212,7 @@ class SeasonService:
 
     def require(self, player):
         if not self.active(player):
-            raise UnresolvedEconomy('Origin Paradox closed or requires account level 20')
+            raise UnresolvedEconomy('season closed or requires account level 20')
 
     def initial(self, player):
         heroes = self.store.get(player)['snapshot'].get('heroes', [])
@@ -150,7 +228,7 @@ class SeasonService:
 
     def unlocked_layer(self, state):
         """Admission frontier is independent of the highest actually cleared floor."""
-        return min(max(r['Level'] for r in self.configs.values()),
+        return min(max(self.trial),
                    max(1, state.get('unlocked_layer', 1), state.get('max_layer', 0) + 1))
 
     @staticmethod
@@ -162,15 +240,55 @@ class SeasonService:
         with self.e.transaction():
             return self._state(player)
 
+    def previous_states(self, player, period):
+        """Only earlier instances from this calendar, including skipped seasons."""
+        previous = (entry for i in range(period['cycle'], -1, -1)
+                    for entry in reversed(self.cycle_instances(i)))
+        for start, instance in previous:
+            if start >= period['start']:
+                continue
+            row = self.store.db.execute('SELECT state_json FROM season_state WHERE player_id=? AND instance_id=?',
+                                        (player, instance)).fetchone()
+            if not row:
+                continue
+            try:
+                past = json.loads(row[0])
+            except (ValueError, TypeError):
+                continue
+            if isinstance(past, dict):
+                yield past
+
+    def _inherit_relics(self, player, state):
+        if state.get('relics_inherited'):
+            return
+        period = current_season(self.e.clock())
+        if not period or not period['implemented']:
+            return
+        from .login import relic_item_ids
+        valid = relic_item_ids()
+        # Only season trial collections count. Inventory includes other modes.
+        collected = set()
+        def collect(source):
+            ids = source.get('relics')
+            if isinstance(ids, list):
+                collected.update(i for i in ids if type(i) is int and i in valid)
+        collect(state)
+        for past in self.previous_states(player, period):
+            collect(past)
+        state['relics'] = sorted(collected)
+        state['relics_inherited'] = True
+
     def _state(self, player):
         row = self.store.db.execute('SELECT state_json FROM season_state WHERE player_id=? AND instance_id=?',
                                     (player, self.instance)).fetchone()
         state = json.loads(row[0]) if row else self.initial(player)
+        self.artifact.inherit(player, state)
+        self._inherit_relics(player, state)
         state['unlocked_layer'] = self.unlocked_layer(state)
-        if state.get('last_config') not in self.configs:
+        if state.get('last_config') not in self.trial.values():
             # Imported/legacy state must never select a different season's page.
             layer = self.unlocked_layer(state)
-            state['last_config'] = next(r['ID'] for r in self.configs.values() if r['Level'] == layer)
+            state['last_config'] = self.trial[layer]
         week = task_period(2, int(self.e.clock()))[0]
         if state['week'] != week:
             state.update(week=week, week_exp=0, refreshes=0, tasks={}, task_claimed=[], task_stages={},
@@ -260,11 +378,12 @@ class SeasonService:
     def mission_values(self, player):
         state = self.state(player)
         level = self.unlocked_layer(state)
-        next_id = next(r['ID'] for r in self.configs.values() if r['Level'] == level)
-        last_id = next((r['ID'] for r in self.configs.values() if r['Level'] == state['max_layer']), 0)
+        next_id = self.trial[level]
+        last_id = self.trial.get(state['max_layer'], 0)
         return {'code': 10, 'maxSeasonId': next_id, 'lastSeasonId': state['last_config'],
-                'maxPassId': last_id, 'levelRewardList': [0],
-                'maxChallengepassId': 0, 'lastChallengepassId': 0}
+                'maxPassId': last_id, 'levelRewardList': state.get('challenge_rewards') or [0],
+                'maxChallengepassId': self.challenge.get(state.get('challenge_cleared', 0), 0),
+                'lastChallengepassId': state.get('last_challenge', 0)}
 
     def activity_values(self):
         if not self.active():
@@ -277,6 +396,7 @@ class SeasonService:
                 'actType': ev(source['ActivityType']), 'startTime': row['start_sec'], 'endTime': row['end_sec'],
                 'openLever': source['OpenLever'], 'activityGroup': source['ActivityGroup'],
                 'activityName': source['ActivityName'], 'openParam': [0],
+                'activityTaps': source.get('ActivityTaps', ''),
                 'activityReward': source.get('ActivityReward') or [0],
                 'activityDataItems': [activity_encode('ActivityDataItem', {'index': 0,
                     'itemParams': [activity_encode('ItemData', {'id': 0, 'num': 0})]})]}
@@ -512,11 +632,32 @@ class SeasonService:
         except UnresolvedEconomy:
             return {'code': 13, 'type': self.TASK_KIND, 'taskId': tid, 'activityId': self.ACTIVITY}
 
+    def battle_passives(self, section, hero_id):
+        if section not in self.section_configs:
+            return []
+        return content(self.content_key).unit_passives.get(hero_id, [])
+
+    def trial_equipment(self, player):
+        # Only successful trial checkouts populate equip_obtained.
+        if self.ACTIVITY != 74007 or not self.active(player):
+            return set()
+        row = self.store.db.execute('SELECT state_json FROM season_state WHERE player_id=? AND instance_id=?',
+                                    (player, self.instance)).fetchone()
+        return set(map(int, json.loads(row[0])['equip_obtained'])) if row else set()
+
+    def is_challenge(self, section):
+        return ev(self.section_configs.get(section, {}).get('Type')) == 1
+
+    def frontier(self, state, section):
+        if self.is_challenge(section):
+            return state.get('challenge_cleared', 0) + 1
+        return self.unlocked_layer(state)
+
     def admission(self, player, section):
         self.require(player)
         config = self.section_configs[section]
         state = self.state(player)
-        if config['Level'] > self.unlocked_layer(state):
+        if config['Level'] > self.frontier(state, section):
             raise UnresolvedEconomy('previous season level not completed')
         balance = self.store.db.execute('SELECT quantity FROM inventory WHERE player_id=? AND item_id=?',
                                         (player, config.get('ConsumeItem', 0))).fetchone()
@@ -527,13 +668,16 @@ class SeasonService:
         self.require(player)
         config = self.section_configs[section]
         state = self.state(player)
-        if config['Level'] > self.unlocked_layer(state):
+        if config['Level'] > self.frontier(state, section):
             raise UnresolvedEconomy('previous season level not completed')
         self.spend(player, config.get('ConsumeItem', 0), config.get('ConsumeNum', 0))
-        state['last_config'] = config['ID']
+        challenge = self.is_challenge(section)
+        state['last_challenge' if challenge else 'last_config'] = config['ID']
         self.write(player, state)
         self.store.db.execute('INSERT INTO season_runs VALUES (?,?,?,?,?,0,0)',
             (uuid, player, self.instance, config['ID'], section))
+        if challenge:
+            self.event(player, f'challenge:{uuid}', 109, self.ACTIVITY)
 
     def completed(self, player, uuid, success, seconds, equipment=(), relics=(), npc_events=()):
         run = self.store.db.execute('SELECT * FROM season_runs WHERE uuid=? AND player_id=?', (uuid, player)).fetchone()
@@ -547,6 +691,13 @@ class SeasonService:
                 return  # Abandon an expired run without crediting the new instance.
             raise UnresolvedEconomy('season battle belongs to an expired instance')
         self.store.db.execute('UPDATE season_runs SET settled=1,success=? WHERE uuid=?', (int(success), uuid))
+        if self.is_challenge(run['section_id']):
+            if success:
+                state = self.state(player)
+                level = self.configs[run['config_id']]['Level']
+                state['challenge_cleared'] = max(state.get('challenge_cleared', 0), level)
+                self.write(player, state)
+            return
         if not success:
             config = self.configs[run['config_id']]
             self.e._grant(player, f'season:{self.instance}:refund:{uuid}', {config['ConsumeItem']: config['ConsumeNum']})
@@ -555,25 +706,36 @@ class SeasonService:
         config = self.configs[run['config_id']]
         state['max_layer'] = max(state['max_layer'], config['Level'])
         skipped = self.skipped_layers(seconds)
-        state['unlocked_layer'] = min(max(r['Level'] for r in self.configs.values()),
+        state['unlocked_layer'] = min(max(self.trial),
                                      max(self.unlocked_layer(state), config['Level'] + 1 + skipped))
         logging.getLogger('x2.season').info(
             'tower clear player=%s floor=%s seconds=%s skipped=%s unlocked=%s',
             player, config['Level'], seconds, skipped, state['unlocked_layer'])
-        # Preserve previously credited progress once, then count actual rift
-        # interactions from checkout field 30. The settled run owns idempotence.
+        # Only count one event in the crystal chain. Colour/fog effects
+        # fire together and would multiply progress. Replays settle once.
         from x2server.messages.core import INT_PAIR
-        rifts = {}
+        if self.ACTIVITY == 74007:
+            markers = self.conditions[self.tasks[6008025]['TaskConditionID']]['CompleteValue1']
+            stat = 'park_boxes'
+        elif self.ACTIVITY == 74004:
+            markers, stat = self.CRYSTAL_NPC_EVENTS, 'purified_crystals'
+        else:
+            markers, stat = self.RIFT_NPC_EVENTS, 'sealed_rifts'
+        counts = {}
         for raw in npc_events[:512]:
             report = INT_PAIR.decode(raw)
             event, count = report.get('Key', 0), report.get('Value', 0)
-            if event in self.RIFT_NPC_EVENTS and type(count) is int and 0 < count <= 1000:
-                rifts[event] = max(rifts.get(event, 0), count)
-        old_rifts = state['stats'].get('sealed_rifts', state['stats'].get('passes', 0))
-        state['stats']['sealed_rifts'] = old_rifts + sum(rifts.values())
-        logging.getLogger('x2.season').info(
-            'sealed rifts player=%s run=%s delta=%s total=%s',
-            player, uuid, sum(rifts.values()), state['stats']['sealed_rifts'])
+            if event in markers and type(count) is int and 0 < count <= 1000:
+                counts[event] = max(counts.get(event, 0), count)
+        if stat == 'park_boxes':
+            # NPC reports and checkout may describe the same openings.
+            for npc in markers:
+                reported = state.get('npc_counts', {}).get(f'{uuid}:{npc}', 0)
+                counts[npc] = max(reported, counts.get(npc, 0))
+        previous = state['stats'].get('passes', 0) if stat == 'sealed_rifts' else 0
+        # Language 13420065/67: up to ten boxes on each of five floors.
+        total = sum(counts.values())
+        state['stats'][stat] = state['stats'].get(stat, previous) + (min(50, total) if stat == 'park_boxes' else total)
         state['stats']['passes'] = state['stats'].get('passes', 0) + 1
         state['stats']['pass_time'] = state['stats'].get('pass_time', 0) + max(0, seconds)
         chapter = self.sections[run['section_id']].get('NumerChina', '')
@@ -588,10 +750,20 @@ class SeasonService:
         self.write(player, state)
         self.loot(player, uuid, equipment, relics)
         self.event(player, f'season-pass:{uuid}', 97, 20)
+        if stat == 'park_boxes':
+            self.event(player, f'trial:{uuid}', 110, self.ACTIVITY)
+            for npc, count in counts.items():
+                delta = count - state.get('npc_counts', {}).get(f'{uuid}:{npc}', 0)
+                if delta > 0:
+                    self.event(player, f'box:{uuid}:{npc}', 27, npc, delta)
 
     def report_npcs(self, player, uuid, reports):
         from x2server.messages.battle import DROP_REPORT_NPC
         if not self.active(player) or not self.store.db.execute('SELECT 1 FROM economy_runs WHERE player_id=? AND uuid=? AND section_type!=5', (player, uuid)).fetchone():
+            return
+        if self.ACTIVITY == 74007 and not self.store.db.execute(
+                'SELECT 1 FROM season_runs WHERE player_id=? AND uuid=? AND instance_id=? AND settled=0',
+                (player, uuid, self.instance)).fetchone():
             return
         for raw in reports[:512]:
             report = DROP_REPORT_NPC.decode(raw)
@@ -729,6 +901,17 @@ class SeasonService:
             return self.base_values(player)
         if op == 'BattlePassMissionInfo':
             return self.mission_values(player)
+        if op == 'BattlePassLevelReceiveReward':
+            reward_id = req.get('rewardId')
+            award = self.awards.get(reward_id)
+            claimed = state.setdefault('challenge_rewards', [])
+            if (not award or reward_id in claimed or
+                    self.configs[award['Layer']]['Level'] > state.get('challenge_cleared', 0)):
+                raise UnresolvedEconomy('challenge milestone unavailable')
+            claimed.append(reward_id)
+            self.write(player, state)
+            _, reward = self.grant(player, 'challenge-reward', reward_id, [award['GiftID']])
+            return {'code': 10, 'rewardId': reward_id, 'rewardData': reward}
         if op == 'BuyBattlePassLevel':
             count = req.get('buyCount', 0)
             if type(count) is not int or not 1 <= count <= self.bp['LevelBuyMax'] - state['bought_levels']:
@@ -905,7 +1088,7 @@ class SeasonService:
         with self.e.transaction():
             state = self.state(player)
             task_values = self.task_values(player)
-            signature = (tuple(task_values['taskList']), tuple(task_values['boxList']), state.get('weekly_active', 0), state['week'], state['exp'], state['points'], state['sign_day'], state['refreshes'],
+            signature = (self.instance, tuple(task_values['taskList']), tuple(task_values['boxList']), state.get('weekly_active', 0), state['week'], state['exp'], state['points'], state['sign_day'], state['refreshes'],
                          tuple(sorted(state['levels_claimed'].items())))
             if self.sent_state.get(player) == signature:
                 return ()

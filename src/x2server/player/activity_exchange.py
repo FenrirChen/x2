@@ -31,6 +31,8 @@ class ActivityExchange:
         # 皮肤/外观货品买下后要向客户端补一次形象推送, 见 handle() 里的说明。
         self.appearance = appearance
         data = json.loads(files('x2server').joinpath('data/activity_exchange_catalog.json').read_text(encoding='utf8'))
+        from copy import deepcopy
+        data["shops"].extend(deepcopy(self.rotation.sakura_shops))
         # One effective price feeds listing, popup, receipt and actual spending.
         for shop in data['shops']:
             for offer in shop['goods']:
