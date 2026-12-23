@@ -449,6 +449,9 @@ class DateService:
         if not date_rows(hero_id):
             return failure
         level, exp = hero_level(self.store, player_id, hero_id)
+        # A completed ordinary break must never consume an additional token.
+        if level >= int(rules["level_cap"]):
+            return failure
         values = option_values(self.store, player_id, hero_id)
         chips = unlocked_chips(hero_id, values)
         need_chips = int(date_catalog().get("chips_num", 0))

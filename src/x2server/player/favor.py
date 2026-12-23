@@ -348,9 +348,17 @@ class FavorService:
             return failure
         current = favor_state(hero, self.heroes[hero_id]["InitialLevel"])["level"]
         row = self.levels[current]
-        if date_rows(hero_id) and current >= int(covenant_rules().get("need_level", 99)):
-            # Level 19 is opened by OpenContract, never the ordinary break request.
+        if current >= level_cap(hero_id):
             return failure
+        if current == int(covenant_rules().get("need_level", 99)):
+            # Only heroes with covenant art can reach the client's puzzle page.
+            # Fail closed if the appearance catalog could not be read.
+            from .date import covenant_skins
+            skins = covenant_skins()
+            if not skins or hero_id in skins:
+                return failure
+            if favor_state(hero)["exp"] < self.levels[current + 1]["Exp"]:
+                return failure
         if not row.get("IsBreak") or current in hero.get("favor_breaks", []):
             return failure
         costs = list(zip(row.get("BreakItem", []), row.get("BreakItemNum", []), strict=True))

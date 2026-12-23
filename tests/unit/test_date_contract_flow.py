@@ -202,6 +202,51 @@ def test_contract_reward_failure_rolls_back_cost_and_state(env, monkeypatch):
     assert next(h for h in store.get(1)['snapshot']['heroes'] if h['id'] == 1010)['favor']['level'] == 19
 
 
+def test_ordinary_final_break_for_every_hero_without_covenant_art(env):
+    from x2server.player.date import covenant_skins, is_married
+    from x2server.player.favor import date_catalog
+    store, economy, ctx = env
+    for hid in sorted(set(map(int, date_catalog()["by_hero"])) - covenant_skins().keys()):
+        service, ctx = prepare(env, hid)
+        favor = service.favor
+        def attempt():
+            return call(favor, ctx, "FavorBreak", heroId=hid).values["code"]
+        def quantity(item):
+            return store.db.execute("SELECT quantity FROM inventory WHERE player_id=1 AND item_id=?",
+                                    (item,)).fetchone()[0]
+        with store.db:
+            store.db.execute("INSERT OR REPLACE INTO inventory VALUES (1,1283003,14)")
+        assert attempt() == 13 and quantity(1283003) == 14
+        with store.db:
+            store.db.execute("UPDATE inventory SET quantity=16 WHERE player_id=1 AND item_id=1283003")
+        assert attempt() == 10
+        hero = next(h for h in store.get(1)["snapshot"]["heroes"] if h["id"] == hid)
+        assert hero["favor"]["level"] == 20 and hero["favor_breaks"].count(19) == 1
+        assert attempt() == 13 and quantity(1283003) == 1
+        assert call(service, ctx, "OpenContract", heroId=hid).values["code"] == 13
+        assert quantity(1204011) == 2 and not is_married(store, 1, hid)
+
+
+def test_genji_break_needs_full_exp_but_no_contract_items_or_date_progress(env):
+    store, economy, ctx = env
+    service, ctx = prepare(env, 1022)
+    with economy.transaction():
+        store.db.execute("DELETE FROM hero_date_options WHERE player_id=1 AND hero_id=1022")
+        store.db.execute("DELETE FROM inventory WHERE player_id=1 AND item_id=1204011")
+        store.db.execute("INSERT OR REPLACE INTO inventory VALUES (1,1283003,15)")
+        snapshot = store.get(1)["snapshot"]
+        hero = next(h for h in snapshot["heroes"] if h["id"] == 1022)
+        hero["favor"]["exp"] = 8099
+        economy.save_snapshot(1, snapshot)
+    assert call(service.favor, ctx, "FavorBreak", heroId=1022).values["code"] == 13
+    assert store.db.execute("SELECT quantity FROM inventory WHERE player_id=1 AND item_id=1283003").fetchone()[0] == 15
+    with economy.transaction():
+        hero["favor"]["exp"] = 8100
+        economy.save_snapshot(1, snapshot)
+    assert call(service.favor, ctx, "FavorBreak", heroId=1022).values["code"] == 10
+    assert store.db.execute("SELECT quantity FROM inventory WHERE player_id=1 AND item_id=1283003").fetchone()[0] == 0
+
+
 def test_ordinary_break_cannot_bypass_the_covenant(env):
     service, ctx = prepare(env)
     favor = FavorService(service.store, service.economy)
