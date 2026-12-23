@@ -184,7 +184,7 @@ def test_moon_battle_entry_settlement_daily_caps_and_replay(moon):
     from x2server.messages.battle import FIGHT_DATA, FIGHT_GROUP_SKILL
     group = FIGHT_GROUP_SKILL.decode(FIGHT_DATA.decode(enter.values['data'])['fightGroupSkillData'])
     assert group['activeSkillId'] == 99361
-    assert group['activeSkillLevel'] == 1 and group['unitId'] == 9914
+    assert group['activeSkillLevel'] == 1 and group['unitId'] == 9936
     assert store.get(1)['snapshot']['mobility']['power'] == 100
     data = {'chapterId': 2011000, 'sectionId': 2111001, 'success': True, 'fightTime': 60,
         'outsideItems': [OUTSIDE_ITEM.encode({'id': i, 'num': n}) for i, n in [(1120001, 500), (1120002, 20)]]}
@@ -214,7 +214,7 @@ def test_dark_moon_stages_receive_the_cleanse_team_skill(moon):
     assert enter.values['result'] == 10
     group = FIGHT_GROUP_SKILL.decode(FIGHT_DATA.decode(enter.values['data'])['fightGroupSkillData'])
     assert group['activeSkillId'] == 99361
-    assert group['activeSkillLevel'] == 1 and group['unitId'] == 9914
+    assert group['activeSkillLevel'] == 1 and group['unitId'] == 9936
     control = dict(values, missionId=2110101, chapter=2010200, sceneId=2210101)
     plain = asyncio.run(battle.enter(ctx, packet(control, 91)))
     assert plain.values['result'] == 10
@@ -309,7 +309,7 @@ def test_moon_equipment_team_caster_uses_original_skill_variant(moon):
     from x2server.messages.battle import FIGHT_GROUP_SKILL
     complete(moon)
     skill = FIGHT_GROUP_SKILL.decode(moon[3].battle_skill(1))
-    assert skill['activeSkillId'] == 99361 and skill['unitId'] == 9914
+    assert skill['activeSkillId'] == 99361 and skill['unitId'] == 9936
     send(moon, 'MoonEquipPutOnOrOff', 210, operate=1, moonEquipId=111001, slotIndex=0)
     skill = FIGHT_GROUP_SKILL.decode(moon[3].battle_skill(1))
     assert skill['activeSkillId'] == 99141 and skill['activeSkillLevel'] == 1
@@ -431,7 +431,7 @@ def test_all_purification_chapters_receive_skill_on_real_entry(moon, section):
     assert response.values['result'] == 10
     data = FIGHT_DATA.decode(response.values['data'])
     group = FIGHT_GROUP_SKILL.decode(data['fightGroupSkillData'])
-    assert group['activeSkillId'] == 99361 and group['unitId'] == 9914
+    assert group['activeSkillId'] == 99361 and group['unitId'] == 9936
     assert group['activeSkillLevel'] == 1
 
 
