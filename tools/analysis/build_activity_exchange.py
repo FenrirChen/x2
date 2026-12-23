@@ -118,7 +118,9 @@ def main():
                 derived = group == 33 and stage > 1
                 if derived:
                     price = max(1, price * 5 // 9)
-                goods.append({'goodsId': 9000000 + shop_id * 100 + index, 'itemId': item,
+                # FestReprintShopView selects the skin by ActivityReal[70011].ActivityParam4.
+                gid = 1950701 if shop_id == 889 and label == 'light' else 9000000 + shop_id * 100 + index
+                goods.append({'goodsId': gid, 'itemId': item,
                     'num': amount, 'canBuyTimes': stock, 'price': price,
                     'currencyItemId': currency, 'currencyType': currency_type,
                     'goodsTag': 3, 'limited': 5,

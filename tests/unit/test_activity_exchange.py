@@ -398,6 +398,31 @@ def test_skin_good_delivers_and_pushes_hero_appearance(activity, shared):
     assert store.db.execute('SELECT quantity FROM inventory WHERE player_id=1 AND item_id=1221003').fetchone()[0]==1
 
 
+@pytest.mark.parametrize('first,second', [(9088921, 1950701), (1950701, 9088921)])
+def test_yuexi_card_and_cached_skin_offer_share_stock(activity, first, second):
+    store, economy, service, now = activity
+    now[0] = service.rotation.bounds(10)[0] + 3600
+    period = service.period(1)
+    exchange = ActivityExchange(service)
+    open_shop(service, economy, exchange.shops[889], period)
+    with economy.transaction():
+        economy._grant(1, 'skin-budget', {1237989: 2400})
+    from x2server.messages.economy import GOODS
+    def listing():
+        goods = map(GOODS.decode, exchange.listing(1, 889)['goods'])
+        return next(g for g in goods if g['itemId'] == 1221003)
+    card = next(a for a in period.theme['activities'] if a['ActivityID'] == 70011)
+    assert listing()['goodsId'] == card['ActivityParam4'][0] == 1950701
+    assert listing()['price'] == 1200
+    assert exchange.owns('C2L_BuyGoods', {'goodsId': first})
+    assert exchange.buy(1, 889, first, 1, 'first')['code'] == 10
+    assert listing()['hasBuyTimes'] == 1
+    assert service.rotation.get(1, period, 'shop-count', 9088921, 0) == 1
+    with pytest.raises(UnresolvedEconomy, match='stock exhausted'):
+        exchange.buy(1, 889, second, 1, 'second')
+    assert store.db.execute('SELECT quantity FROM inventory WHERE player_id=1 AND item_id=1237989').fetchone()[0] == 1200
+
+
 def test_unlimited_gift_reports_large_stock_and_keeps_cumulative_count(activity):
     """影域礼包 (1203010) 不限购: 下发大库存, 但购买次数照常累加, 其它货品不变。
 

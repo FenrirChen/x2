@@ -24,6 +24,10 @@ class ActivityExchange:
     UNLIMITED_ITEM_IDS = frozenset({1203010})
     # Rolling display allowance also respects the server single-request maximum.
     UNLIMITED_STOCK = 9999
+    # UI8 looks up this offer by ActivityParam4. Retain the old storage key
+    # for existing saves, cached requests and rolling server updates.
+    YUEXI_SKIN = 1950701
+    YUEXI_SKIN_LEGACY = 9088921
 
     def __init__(self, activity, appearance=None):
         self.activity = activity
@@ -52,7 +56,8 @@ class ActivityExchange:
         # 只要 goodsId 属于活动兑换目录, 购买/详情就必须由这里应答, 不能被
         # 普通补给商店接走后再失败。
         return (request.get('shopId') in self.shops
-                or name in ('C2L_QueryGoodsInfo', 'C2L_BuyGoods') and request.get('goodsId') in self.goods)
+                or name in ('C2L_QueryGoodsInfo', 'C2L_BuyGoods') and
+                (request.get('goodsId') in self.goods or request.get('goodsId') == self.YUEXI_SKIN_LEGACY))
 
     def unlocked(self, player, period, shop):
         if shop['group'] != period.theme['group']:
@@ -81,7 +86,10 @@ class ActivityExchange:
         return False
 
     def count(self, player, period, goods):
-        return self.rotation.get(player, period, 'shop-count', goods, 0)
+        return self.rotation.get(player, period, 'shop-count', self.stock_key(goods), 0)
+
+    def stock_key(self, goods):
+        return self.YUEXI_SKIN_LEGACY if goods == self.YUEXI_SKIN else goods
 
     def cleared(self, player, period, section):
         """Each event occurrence owns its unlock progress, matching the approved reset policy."""
@@ -101,7 +109,7 @@ class ActivityExchange:
         买」。货品归属、主题归属与解锁条件仍以目录为准, 只有"两边都属于当前主题"
         时才接受纠正, 跨主题照旧拒绝。
         """
-        match = self.goods.get(goods_id)
+        match = self.goods.get(self.YUEXI_SKIN if goods_id == self.YUEXI_SKIN_LEGACY else goods_id)
         if match is None:
             raise UnresolvedEconomy(f'unknown goods {goods_id}')
         shop, offer = match
@@ -189,7 +197,7 @@ class ActivityExchange:
                 self.activity.source(period, 'shop', request_key), rewards,
                 stackable_types=(11,) if kind == 11 else ())
             self.activity.obtained(player, period, rewards, f'shop:{request_key}')
-            self.rotation.put(player, period, 'shop-count', goods_id, bought + count)
+            self.rotation.put(player, period, 'shop-count', self.stock_key(goods_id), bought + count)
             # Broadcast authoritative purchases to all task systems.
             # This prefix excludes supply-shop-only achievement counters.
             event_key = f'activity-shop-buy:{request_key}'
