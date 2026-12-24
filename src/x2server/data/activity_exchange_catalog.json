@@ -10,7 +10,7 @@
     "Winter refresh ticket is 1202085.",
     "Sakura raw jewel is 1251170.",
     "Moon stage 4 mini gift cost is the supplied unit price 60; total 6000 is an arithmetic typo.",
-    "Moon 原石碎片 aliases 原石残片 1203004.",
+    "Moon 原石残片 1203004 is replaced by 蓝色晨曦猎豹原石 1251100 (猎豹宝石姬原石) in stages 2-4.",
     "Goods IDs in the 9-million range are stable compatibility identifiers; client acceptance must be verified before advertisement."
   ],
   "shops": [
@@ -3553,10 +3553,10 @@
         },
         {
           "goodsId": 9088811,
-          "itemId": 1203004,
+          "itemId": 1251100,
           "num": 1,
           "canBuyTimes": 15,
-          "price": 200,
+          "price": 240,
           "currencyItemId": 1237989,
           "currencyType": 989,
           "goodsTag": 3,
@@ -3847,10 +3847,10 @@
         },
         {
           "goodsId": 9088916,
-          "itemId": 1203004,
+          "itemId": 1251100,
           "num": 1,
           "canBuyTimes": 15,
-          "price": 200,
+          "price": 240,
           "currencyItemId": 1237989,
           "currencyType": 989,
           "goodsTag": 3,
@@ -4213,10 +4213,10 @@
         },
         {
           "goodsId": 9089018,
-          "itemId": 1203004,
+          "itemId": 1251100,
           "num": 1,
           "canBuyTimes": 20,
-          "price": 200,
+          "price": 240,
           "currencyItemId": 1237989,
           "currencyType": 989,
           "goodsTag": 3,
